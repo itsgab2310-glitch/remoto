@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Remoto only talks to TVs on the local network, and many TV APIs (Sony REST/IRCC, Roku ECP,
+  SSDP device descriptions) are plain HTTP on private IPs. The app makes no internet requests.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
