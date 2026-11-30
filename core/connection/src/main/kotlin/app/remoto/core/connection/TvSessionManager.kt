@@ -97,6 +97,8 @@ class TvSessionManager @Inject constructor(
         val next = Session(device, created.first, created.second)
         session = next
         _controller.value = next.controller
+        // Never let observers see the previous TV's state attributed to the new one.
+        _state.value = ConnectionState.Connecting
         startLoopLocked(next, alreadyConnected = false)
     }
 
@@ -159,10 +161,12 @@ class TvSessionManager @Inject constructor(
      */
     suspend fun powerOn() {
         val current = lock.withLock { session } ?: throw TvException(TvError.Unreachable, "No TV selected")
-        val mac = current.device.macAddress?.takeIf(WakeOnLan::isValidMac)
+        // The latest selection carries a MAC learned after the session was created (re-select keeps the session).
+        val target = _device.value?.takeIf { it.id == current.device.id } ?: current.device
+        val mac = target.macAddress?.takeIf(WakeOnLan::isValidMac)
         val connected = state.value == ConnectionState.Connected
         if (mac == null && !connected) throw TvException(TvError.Unsupported(TvCapability.POWER_ON_OVER_NETWORK))
-        if (mac != null) wakeOnLan.wake(mac, current.device.host)
+        if (mac != null) wakeOnLan.wake(mac, target.host)
         if (connected) current.controller.powerOn()
         connect()
         retryNow()

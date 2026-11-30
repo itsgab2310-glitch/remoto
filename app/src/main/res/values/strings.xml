@@ -1,3 +1,238 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Remoto</string>
+    <!-- Italian is the default locale. -->
+    <string name="app_name" translatable="false">Remoto</string>
+    <string name="error_tv_unreachable">Non trovo la TV. È accesa e sulla stessa Wi‑Fi?</string>
+    <string name="error_timeout">La TV ci sta mettendo troppo. Riprova tra un attimo.</string>
+    <string name="error_pairing_required">La TV non ci riconosce più: rifacciamo l\'abbinamento.</string>
+    <string name="error_pairing_rejected">Codice errato, riprova.</string>
+    <string name="error_unsupported">Questa TV non lo sa fare, purtroppo.</string>
+    <string name="error_protocol">La TV ha risposto in modo strano. Riprova.</string>
+    <string name="error_no_network">Sei offline: collegati alla Wi‑Fi di casa.</string>
+    <string name="pairing_connecting">Sto cercando la TV…</string>
+    <string name="pairing_requesting_code">Chiedo alla TV di mostrare un codice…</string>
+    <string name="pairing_instructions_android_tv">Sulla TV è comparso un codice di 6 caratteri: scrivilo qui.</string>
+    <string name="pairing_instructions_bravia_pin">Sulla TV è comparso un PIN di 4 cifre: scrivilo qui.</string>
+    <string name="pairing_instructions_psk">Inserisci la chiave pre‑condivisa impostata sulla TV (Impostazioni › Rete › Controllo IP).</string>
+    <string name="pairing_instructions_accept_on_tv">Conferma sulla TV con il suo telecomando.</string>
+    <string name="pairing_checking_code">Controllo il codice…</string>
+    <string name="pairing_success">Fatto! Siete una coppia.</string>
+    <string name="pairing_new_code">Nuovo codice</string>
+    <string name="pairing_code_label">Codice</string>
+    <string name="action_retry">Riprova</string>
+    <string name="devices_scanning">Cerco TV nei paraggi…</string>
+    <string name="devices_empty">Nessuna TV in vista. Prova ad aggiungerla con l\'indirizzo IP.</string>
+    <string name="manual_invalid_address">Mi serve un indirizzo IP tipo 192.168.1.40.</string>
+    <string name="manual_probing">Busso alla porta…</string>
+    <string name="manual_nothing_found">Lì non risponde nessuna TV. Controlla l\'indirizzo e che sia accesa.</string>
+    <string name="device_icon_tv">TV</string>
+    <string name="device_icon_living_room">Soggiorno</string>
+    <string name="device_icon_bedroom">Camera da letto</string>
+    <string name="device_icon_kitchen">Cucina</string>
+    <string name="device_icon_office">Studio</string>
+    <string name="device_icon_kids">Cameretta</string>
+    <string name="status_connecting">Connessione…</string>
+    <string name="status_connected">Connesso</string>
+    <string name="status_reconnecting">Riconnessione…</string>
+    <string name="status_offline">Non connesso</string>
+    <string name="status_pairing_needed">Da abbinare</string>
+    <string name="app_launch_content_description">Apri %1$s</string>
+    <!-- TalkBack labels of remote buttons (core.input.contentDescriptionRes) -->
+    <string name="key_power">Accendi/spegni</string>
+    <string name="key_power_on">Accendi</string>
+    <string name="key_power_off">Spegni</string>
+    <string name="key_up">Su</string>
+    <string name="key_down">Giù</string>
+    <string name="key_left">Sinistra</string>
+    <string name="key_right">Destra</string>
+    <string name="key_ok">OK</string>
+    <string name="key_back">Indietro</string>
+    <string name="key_home">Home</string>
+    <string name="key_menu">Menu</string>
+    <string name="key_play">Riproduci</string>
+    <string name="key_pause">Pausa</string>
+    <string name="key_play_pause">Riproduci/pausa</string>
+    <string name="key_stop">Stop</string>
+    <string name="key_fast_forward">Avanti veloce</string>
+    <string name="key_rewind">Riavvolgi</string>
+    <string name="key_next">Successivo</string>
+    <string name="key_previous">Precedente</string>
+    <string name="key_volume_up">Alza volume</string>
+    <string name="key_volume_down">Abbassa volume</string>
+    <string name="key_mute">Muto</string>
+    <string name="key_channel_up">Canale successivo</string>
+    <string name="key_channel_down">Canale precedente</string>
+    <string name="key_input">Sorgente</string>
+    <string name="key_info">Info</string>
+    <string name="key_guide">Guida TV</string>
+    <string name="key_settings">Impostazioni TV</string>
+    <string name="key_search">Cerca</string>
+    <string name="key_assistant">Assistente</string>
+    <string name="key_captions">Sottotitoli</string>
+    <string name="key_red">Tasto rosso</string>
+    <string name="key_green">Tasto verde</string>
+    <string name="key_yellow">Tasto giallo</string>
+    <string name="key_blue">Tasto blu</string>
+    <string name="key_del">Cancella</string>
+    <string name="key_enter">Invio</string>
+    <string name="key_digit_0">Tasto 0</string>
+    <string name="key_digit_1">Tasto 1</string>
+    <string name="key_digit_2">Tasto 2</string>
+    <string name="key_digit_3">Tasto 3</string>
+    <string name="key_digit_4">Tasto 4</string>
+    <string name="key_digit_5">Tasto 5</string>
+    <string name="key_digit_6">Tasto 6</string>
+    <string name="key_digit_7">Tasto 7</string>
+    <string name="key_digit_8">Tasto 8</string>
+    <string name="key_digit_9">Tasto 9</string>
+    <!-- Phase 3 UI -->
+    <string name="error_adb_disabled">Sulla Fire TV il Debug ADB è spento. Ti mostro come attivarlo: ci vuole un minuto.</string>
+    <string name="error_not_confirmed_on_tv">La TV non ha confermato in tempo. Riprova e scegli «Consenti» sulla TV.</string>
+    <string name="action_back">Indietro</string>
+    <string name="action_cancel">Annulla</string>
+    <string name="action_save">Salva</string>
+    <string name="action_add">Aggiungi</string>
+    <string name="action_show_guide">Come si attiva</string>
+    <string name="brand_other">TV</string>
+    <string name="remote_your_tv">La tua TV</string>
+    <string name="remote_open_devices">Cambia TV</string>
+    <string name="remote_status_line">%1$s · %2$s</string>
+    <string name="remote_volume">VOL</string>
+    <string name="remote_volume_level">VOL · %1$d</string>
+    <string name="remote_channel">CANALE</string>
+    <string name="remote_muted">Audio disattivato</string>
+    <string name="remote_tab_keys">Tasti</string>
+    <string name="remote_tab_touchpad">Touchpad</string>
+    <string name="remote_tab_keyboard">Tastiera</string>
+    <string name="remote_apps">App</string>
+    <string name="keyboard_hint">Scrivi qui, arriva sulla TV</string>
+    <string name="keyboard_send">Invia alla TV</string>
+    <string name="touchpad_hint">Scorri per muoverti · tocca per OK · due dita su e giù per il volume</string>
+    <string name="touchpad_description">Touchpad: scorri per muoverti, tocca per confermare</string>
+    <string name="pairing_step">Passo %1$d di %2$d</string>
+    <string name="pairing_title_connecting">Colleghiamo la TV</string>
+    <string name="pairing_title_code">Scrivi il codice che vedi sulla TV</string>
+    <string name="pairing_title_psk">Scrivi la chiave della TV</string>
+    <string name="pairing_title_accept">Conferma sulla TV</string>
+    <string name="pairing_title_failed">Qualcosa si è inceppato</string>
+    <string name="pairing_connect">Collega</string>
+    <string name="pairing_show_code_again">Mostra di nuovo il codice sulla TV</string>
+    <string name="pairing_psk_label">Chiave pre‑condivisa</string>
+    <string name="pairing_waiting_tv">In attesa della conferma sulla TV…</string>
+    <string name="firetv_title">Ci vuole un minuto, e si fa una volta sola</string>
+    <string name="firetv_step_1">Sulla Fire Stick apri Impostazioni → La mia Fire TV → Informazioni, seleziona il nome del dispositivo e premi OK 7 volte finché compare «Sei uno sviluppatore».</string>
+    <string name="firetv_step_2">Torna in La mia Fire TV → Opzioni sviluppatore e attiva «Debug ADB» (e «Debug di rete» se presente).</string>
+    <string name="firetv_step_3">Quando sulla TV compare «Consentire il debug?», spunta «Consenti sempre» e premi OK.</string>
+    <string name="firetv_safe">È sicuro. È un\'opzione ufficiale di Amazon e non modifica la Fire Stick. Solo i telefoni che approvi tu dalla TV possono collegarsi, e funziona solo nella rete di casa. Puoi spegnerla quando vuoi.</string>
+    <string name="firetv_cancel_hint">Se compare una richiesta che non hai fatto tu, premi Annulla.</string>
+    <string name="firetv_vega">Se in Opzioni sviluppatore non trovi «Debug ADB», la tua Fire TV usa il nuovo sistema Vega OS e purtroppo non è supportata.</string>
+    <string name="firetv_guide_title">Prepara la Fire TV</string>
+    <string name="devices_title">Le tue TV</string>
+    <string name="devices_settings">Impostazioni</string>
+    <string name="devices_found_title">Trovate nella tua rete</string>
+    <string name="devices_add_manual">Inserisci l\'indirizzo IP a mano</string>
+    <string name="devices_privacy">Tutto resta sul tuo telefono: niente account, niente server, niente tracciamento.</string>
+    <string name="devices_empty_title">Qui si sonnecchia…</string>
+    <string name="devices_empty_body">Accendi la TV e collega il telefono alla stessa Wi‑Fi: la trovo da solo. Altrimenti, dimmi tu il suo indirizzo.</string>
+    <string name="devices_scan_again">Cerca di nuovo</string>
+    <string name="devices_none_found">Nessuna nuova TV qui intorno.</string>
+    <string name="devices_more_actions">Altre azioni per %1$s</string>
+    <string name="devices_rename">Rinomina</string>
+    <string name="devices_change_icon">Cambia icona</string>
+    <string name="devices_repair">Abbina di nuovo</string>
+    <string name="devices_delete">Elimina</string>
+    <string name="devices_rename_title">Rinomina la TV</string>
+    <string name="devices_name_label">Nome</string>
+    <string name="devices_delete_title">Eliminare «%1$s»?</string>
+    <string name="devices_delete_body">Dovrai abbinarla di nuovo per usarla.</string>
+    <string name="devices_last_used">Usata %1$s</string>
+    <string name="devices_never_used">Non ancora collegata</string>
+    <string name="devices_current">In uso</string>
+    <string name="devices_icon_sheet_title">Scegli un\'icona</string>
+    <string name="manual_title">Aggiungi con l\'IP</string>
+    <string name="manual_body">Lo trovi sulla TV, di solito in Impostazioni › Rete › Stato della rete.</string>
+    <string name="manual_ip_label">Indirizzo IP</string>
+    <string name="manual_probe">Cerca la TV</string>
+    <string name="manual_found_title">Ecco chi ha risposto</string>
+    <string name="manual_tips_title">Qualche idea:</string>
+    <string name="manual_tip_wifi">Telefono e TV devono essere sulla stessa Wi‑Fi.</string>
+    <string name="manual_tip_on">La TV deve essere accesa, non in standby profondo.</string>
+    <string name="manual_tip_ip">Ricontrolla l\'indirizzo nelle impostazioni di rete della TV.</string>
+    <string name="settings_title">Impostazioni</string>
+    <string name="settings_section_feel">Tocco</string>
+    <string name="settings_haptics">Intensità della vibrazione</string>
+    <string name="settings_haptics_off">Spenta</string>
+    <string name="settings_haptics_value">%1$d%%</string>
+    <string name="settings_volume_keys">Tasti volume del telefono</string>
+    <string name="settings_volume_keys_desc">Regolano il volume della TV quando il telecomando è aperto.</string>
+    <string name="settings_left_handed">Modalità mancini</string>
+    <string name="settings_left_handed_desc">Accensione a sinistra, comandi a specchio.</string>
+    <string name="settings_one_handed">Uso con una mano</string>
+    <string name="settings_one_handed_desc">Porta i tasti nella parte bassa dello schermo.</string>
+    <string name="settings_section_look">Aspetto</string>
+    <string name="settings_accent">Colore</string>
+    <string name="settings_skin">Stile</string>
+    <string name="accent_periwinkle">Pervinca</string>
+    <string name="accent_mint">Menta</string>
+    <string name="accent_amber">Ambra</string>
+    <string name="accent_pink">Rosa</string>
+    <string name="accent_system">Sistema</string>
+    <string name="skin_system">Vetro</string>
+    <string name="skin_amoled">AMOLED nero</string>
+    <string name="skin_classic">Classico</string>
+    <string name="skin_minimal">Minimal</string>
+    <string name="settings_section_tvs">Le tue TV</string>
+    <string name="settings_forget_all">Dimentica tutte le TV</string>
+    <string name="settings_forget_title">Dimenticare tutte le TV?</string>
+    <string name="settings_forget_body">Cancello le TV salvate e i loro abbinamenti. Non si torna indietro.</string>
+    <string name="settings_forget_confirm">Dimentica</string>
+    <string name="settings_about">Remoto è gratuito e lavora solo nella tua rete di casa. Niente account, niente pubblicità, niente tracciamento.</string>
+    <string name="manual_ip_placeholder" translatable="false">192.168.1.40</string>
+    <string name="brand_samsung" translatable="false">Samsung</string>
+    <string name="brand_lg" translatable="false">LG</string>
+    <string name="brand_sony" translatable="false">Sony</string>
+    <string name="brand_roku" translatable="false">Roku</string>
+    <string name="brand_amazon" translatable="false">Amazon</string>
+    <string name="brand_google" translatable="false">Google</string>
+    <string name="brand_philips" translatable="false">Philips</string>
+    <string name="brand_tcl" translatable="false">TCL</string>
+    <string name="brand_hisense" translatable="false">Hisense</string>
+    <string name="brand_xiaomi" translatable="false">Xiaomi</string>
+    <plurals name="settings_saved_tvs">
+        <item quantity="one">%1$d TV salvata</item>
+        <item quantity="many">%1$d TV salvate</item>
+        <item quantity="other">%1$d TV salvate</item>
+    </plurals>
+    <!-- Brand picker / setup / scan -->
+    <string name="devices_add_tv">Aggiungi una TV</string>
+    <string name="brand_picker_title">Che TV hai?</string>
+    <string name="brand_picker_body">Dimmi la marca: ti preparo i passaggi giusti prima di cercarla.</string>
+    <string name="brand_sub_sony" translatable="false">Bravia · Google TV</string>
+    <string name="brand_sub_google">Chromecast con Google TV</string>
+    <string name="brand_sub_firetv" translatable="false">Amazon</string>
+    <string name="brand_tile_other">Altro / non so</string>
+    <string name="brand_sub_other">Cerco tutto quello che c\'è in rete</string>
+    <string name="brand_coming_soon">In arrivo</string>
+    <string name="brand_coming_soon_cd">%1$s, in arrivo</string>
+    <string name="brand_coming_soon_note">Samsung, LG e Roku arriveranno con un prossimo aggiornamento. Promesso!</string>
+    <string name="setup_title_sony">Prepariamo la tua Sony</string>
+    <string name="setup_title_google">Prepariamo la tua Google TV</string>
+    <string name="setup_title_generic">Prima di cercare</string>
+    <string name="setup_intro">Si fa una volta sola. Spunta i passaggi man mano.</string>
+    <string name="setup_sony_1">Accendi la TV e collegala alla stessa Wi‑Fi del telefono.</string>
+    <string name="setup_sony_2">Sulla TV apri Impostazioni → Rete e Internet → «Avvio remoto» e attivalo: serve per accenderla dal telefono.</string>
+    <string name="setup_sony_3">Facoltativo, per funzioni extra: Impostazioni → Rete e Internet → Rete domestica → Controllo IP → Autenticazione «Normale e chiave pre‑condivisa».</string>
+    <string name="setup_sony_note">Alla prima connessione sulla TV comparirà un codice di 6 caratteri: tienila a portata d\'occhio.</string>
+    <string name="setup_google_1">Accendi la TV (o il Chromecast) e collegala alla stessa Wi‑Fi del telefono.</string>
+    <string name="setup_google_2">Nient\'altro da impostare: alla prima connessione sulla TV apparirà un codice da scrivere nell\'app.</string>
+    <string name="setup_google_note">I Chromecast più vecchi, quelli senza telecomando, purtroppo non sono supportati.</string>
+    <string name="setup_search">Ho fatto, cerca la TV</string>
+    <string name="setup_skip">Salta</string>
+    <string name="scan_title">Cerco la tua %1$s…</string>
+    <string name="scan_none">Ancora niente. Controlla che sia accesa e sulla stessa Wi‑Fi.</string>
+    <string name="scan_show_all">Mostra tutte (%1$d)</string>
+    <string name="brand_name_google" translatable="false">Google TV</string>
+    <string name="brand_tile_google" translatable="false">Google TV / Chromecast</string>
+    <string name="brand_tile_firetv" translatable="false">Fire TV Stick</string>
+    <string name="brand_sub_android" translatable="false">Android TV / Google TV</string>
 </resources>

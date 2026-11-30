@@ -242,6 +242,16 @@ class TvSessionManagerTest {
     }
 
     @Test
+    fun `selecting another TV never exposes the previous TV's state`() = runTest {
+        val manager = manager()
+        manager.select(device(id = "a"))
+        runCurrent()
+        assertThat(manager.state.value).isEqualTo(ConnectionState.Connected)
+        manager.select(device(id = "b"))
+        assertThat(manager.state.value).isEqualTo(ConnectionState.Connecting)
+    }
+
+    @Test
     fun `reselecting the same TV keeps the session`() = runTest {
         val manager = manager()
         manager.select(device())
@@ -291,6 +301,19 @@ class TvSessionManagerTest {
         runCurrent()
         assertThat(wolPackets).containsExactly("255.255.255.255:9", "255.255.255.255:7", "192.168.1.255:9", "192.168.1.255:7")
         assertThat(factory.last.connectCalls).isEqualTo(2)
+    }
+
+    @Test
+    fun `power on uses a MAC learned after the session was created`() = runTest {
+        val factory = FakeFactory(TvProtocol.ANDROID_TV_REMOTE_V2) { repeat(2) { connectResults += TvError.Unreachable } }
+        val manager = manager(listOf(factory))
+        manager.select(device())
+        runCurrent()
+        manager.select(device(mac = "AA:BB:CC:DD:EE:FF"))
+        manager.powerOn()
+        runCurrent()
+        assertThat(factory.created).hasSize(1)
+        assertThat(wolPackets).contains("192.168.1.255:9")
     }
 
     @Test

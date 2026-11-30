@@ -1,0 +1,228 @@
+package app.remoto.testing
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import app.remoto.core.connection.BackoffPolicy
+import app.remoto.core.connection.NetworkMonitor
+import app.remoto.core.connection.TvSessionManager
+import app.remoto.core.connection.WakeOnLan
+import app.remoto.core.data.TvRepository
+import app.remoto.core.data.settings.SettingsRepository
+import app.remoto.core.model.ConnectionState
+import app.remoto.core.model.CredentialStore
+import app.remoto.core.model.DiscoveredTv
+import app.remoto.core.model.DiscoverySource
+import app.remoto.core.model.KeyAction
+import app.remoto.core.model.KnownApp
+import app.remoto.core.model.PairingMethod
+import app.remoto.core.model.PowerState
+import app.remoto.core.model.RemoteKey
+import app.remoto.core.model.TvBrand
+import app.remoto.core.model.TvCapability
+import app.remoto.core.model.TvController
+import app.remoto.core.model.TvControllerFactory
+import app.remoto.core.model.TvDevice
+import app.remoto.core.model.TvError
+import app.remoto.core.model.TvException
+import app.remoto.core.model.TvProtocol
+import app.remoto.core.model.VolumeState
+import app.remoto.discovery.TvDiscovery
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlin.random.Random
+
+/** Scriptable [TvController] (same contract as the one in `core:connection` tests). */
+class FakeTvController(
+    override val device: TvDevice,
+    override val capabilities: Set<TvCapability>,
+) : TvController {
+    val connectResults = ArrayDeque<TvError?>()
+    var pairingMethod = PairingMethod.CODE_ON_TV
+    var pairingCode = "A1B2C3"
+    /** Error thrown by finishPairing whatever the code (e.g. Unreachable). */
+    var finishPairingError: TvError? = null
+    var commandError: TvError? = null
+    val keys = mutableListOf<Pair<RemoteKey, KeyAction>>()
+    val texts = mutableListOf<String>()
+    val apps = mutableListOf<KnownApp>()
+    val volumeSets = mutableListOf<Int>()
+    var startPairingCalls = 0
+    var powerOnCalls = 0
+
+    override val connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
+    override val volume = MutableStateFlow<VolumeState?>(null)
+    override val powerState = MutableStateFlow(PowerState.UNKNOWN)
+
+    override suspend fun connect() {
+        connectionState.value = ConnectionState.Connecting
+        when (val error = connectResults.removeFirstOrNull()) {
+            null -> connectionState.value = ConnectionState.Connected
+            TvError.PairingRequired -> {
+                connectionState.value = ConnectionState.PairingRequired(pairingMethod)
+                throw TvException(error)
+            }
+            else -> {
+                connectionState.value = ConnectionState.Failed(error)
+                throw TvException(error)
+            }
+        }
+    }
+
+    override suspend fun startPairing(): PairingMethod {
+        startPairingCalls++
+        return pairingMethod
+    }
+
+    override suspend fun finishPairing(code: String) {
+        finishPairingError?.let { throw TvException(it) }
+        if (code != pairingCode) throw TvException(TvError.PairingRejected)
+        connectionState.value = ConnectionState.Connected
+    }
+
+    override suspend fun disconnect() {
+        connectionState.value = ConnectionState.Disconnected
+    }
+
+    private fun check() {
+        commandError?.let { throw TvException(it) }
+    }
+
+    override suspend fun sendKey(key: RemoteKey, action: KeyAction) {
+        check()
+        keys += key to action
+    }
+
+    override suspend fun sendText(text: String) {
+        check()
+        texts += text
+    }
+
+    override suspend fun launchApp(app: KnownApp) {
+        check()
+        apps += app
+    }
+
+    override suspend fun setVolume(level: Int) {
+        check()
+        volumeSets += level
+    }
+
+    override suspend fun powerOn() {
+        check()
+        powerOnCalls++
+    }
+}
+
+class FakeFactory(
+    override val protocol: TvProtocol,
+    private val capabilities: Set<TvCapability> = setOf(TvCapability.KEYS, TvCapability.TEXT_INPUT, TvCapability.APP_LAUNCH),
+    private val configure: FakeTvController.() -> Unit = {},
+) : TvControllerFactory {
+    val created = mutableListOf<FakeTvController>()
+    val last get() = created.last()
+
+    override fun create(device: TvDevice) = FakeTvController(device, capabilities).apply(configure).also { created += it }
+}
+
+class FakeNetworkMonitor(initial: Boolean = true) : NetworkMonitor {
+    override val isOnLocalNetwork = MutableStateFlow(initial)
+}
+
+class FakeTvRepository(initial: List<TvDevice> = emptyList()) : TvRepository {
+    val state = MutableStateFlow(initial)
+    val connectedMarks = mutableListOf<String>()
+
+    override val devices: Flow<List<TvDevice>> = state
+    override fun observe(id: String): Flow<TvDevice?> = state.map { list -> list.firstOrNull { it.id == id } }
+    override suspend fun get(id: String): TvDevice? = state.value.firstOrNull { it.id == id }
+    override suspend fun upsert(device: TvDevice) {
+        state.value = state.value.filterNot { it.id == device.id } + device
+    }
+    override suspend fun delete(id: String) {
+        state.value = state.value.filterNot { it.id == id }
+    }
+    override suspend fun rename(id: String, name: String) = edit(id) { it.copy(name = name) }
+    override suspend fun setIcon(id: String, iconKey: String) = edit(id) { it.copy(iconKey = iconKey) }
+    override suspend fun markConnected(id: String, at: Long) {
+        connectedMarks += id
+        edit(id) { it.copy(lastConnectedAt = at) }
+    }
+
+    private fun edit(id: String, change: (TvDevice) -> TvDevice) {
+        state.value = state.value.map { if (it.id == id) change(it) else it }
+    }
+}
+
+class FakeCredentialStore : CredentialStore {
+    val removedScopes = mutableListOf<String>()
+    override suspend fun get(scope: String, key: String): ByteArray? = null
+    override suspend fun put(scope: String, key: String, value: ByteArray) = Unit
+    override suspend fun remove(scope: String, key: String) = Unit
+    override suspend fun removeScope(scope: String) {
+        removedScopes += scope
+    }
+}
+
+/** Discovery driven by the test through [emit]; [isActive] tells whether someone is scanning. */
+class FakeDiscovery : TvDiscovery {
+    private val results = MutableSharedFlow<List<DiscoveredTv>>(replay = 1)
+    var isActive = false
+        private set
+
+    fun emit(tvs: List<DiscoveredTv>) {
+        results.tryEmit(tvs)
+    }
+
+    override fun discover(): Flow<List<DiscoveredTv>> =
+        results.onStart { isActive = true; emit(emptyList()) }.onCompletion { isActive = false }
+}
+
+/** In-memory Preferences DataStore. */
+class FakePreferencesDataStore : DataStore<Preferences> {
+    private val state = MutableStateFlow(emptyPreferences())
+    override val data: Flow<Preferences> = state
+    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+        transform(state.value).also { state.value = it }
+}
+
+fun fakeSettings() = SettingsRepository(FakePreferencesDataStore())
+
+/** Real [TvSessionManager] on fakes; its loops run in [TestScope.backgroundScope]. */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun TestScope.sessionManager(
+    vararg factories: FakeFactory,
+    network: NetworkMonitor = FakeNetworkMonitor(),
+    wolPackets: MutableList<String> = mutableListOf(),
+) = TvSessionManager(
+    factories = factories.associateBy { it.protocol },
+    scope = backgroundScope,
+    networkMonitor = network,
+    wakeOnLan = WakeOnLan({ _, address, port -> wolPackets += "$address:$port" }, { emptyList() }, UnconfinedTestDispatcher(testScheduler)),
+    backoff = BackoffPolicy(1_000, 30_000, 2.0, 0.0, Random(0)),
+)
+
+fun tvDevice(
+    id: String = "tv-1",
+    host: String = "192.168.1.40",
+    protocol: TvProtocol = TvProtocol.ANDROID_TV_REMOTE_V2,
+    mac: String? = null,
+) = TvDevice(id = id, name = "Soggiorno", host = host, protocol = protocol, brand = TvBrand.SONY, macAddress = mac)
+
+fun discoveredTv(host: String = "192.168.1.50", name: String = "BRAVIA XR") = DiscoveredTv(
+    name = name,
+    host = host,
+    protocol = TvProtocol.ANDROID_TV_REMOTE_V2,
+    brand = TvBrand.SONY,
+    port = 6466,
+    model = "XR-55A80L",
+    source = DiscoverySource.MDNS,
+    secondaryProtocols = listOf(TvProtocol.SONY_BRAVIA),
+)

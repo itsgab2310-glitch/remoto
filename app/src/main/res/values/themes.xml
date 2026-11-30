@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App theme: Compose draws everything; the dark window background avoids a white flash. -->
+    <style name="Theme.Remoto" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/remoto_bg</item>
+    </style>
+
+    <!-- Launch theme (androidx core-splashscreen). Before Android 12 the static TV is shown. -->
+    <style name="Theme.Remoto.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/remoto_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Remoto</item>
+    </style>
+</resources>

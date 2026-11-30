@@ -61,6 +61,13 @@ class KeystoreCredentialStore(
         dataStore.edit { it.remove(prefKey(scope, key)) }
     }
 
+    override suspend fun removeScope(scope: String) {
+        val prefix = slot(scope, key = "")
+        dataStore.edit { prefs ->
+            prefs.asMap().keys.filter { it.name.startsWith(prefix) }.forEach { prefs.remove(it) }
+        }
+    }
+
     /** Length-prefixed so `("a/b", "c")` and `("a", "b/c")` never collide. */
     private fun slot(scope: String, key: String) = "${scope.length}:$scope/$key"
 

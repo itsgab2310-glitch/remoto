@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: the TV turns on (animated vector), then MainActivity zooms it away. -->
+    <style name="Theme.Remoto.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/remoto_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_splash_tv</item>
+        <item name="windowSplashScreenAnimationDuration">900</item>
+        <item name="postSplashScreenTheme">@style/Theme.Remoto</item>
+    </style>
+</resources>

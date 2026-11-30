@@ -46,6 +46,12 @@ class CompositeTvController(
 
     private val all = listOf(primary) + secondaries
 
+    /**
+     * The wrapped controllers, primary first, in preference order. Lets callers reach protocol-specific
+     * extras (e.g. a Bravia controller's MAC lookup) that the [TvController] contract does not expose.
+     */
+    val controllers: List<TvController> get() = all
+
     override val device: TvDevice get() = primary.device
 
     /** Union over connected controllers; the primary's own set while nothing is connected. */

@@ -5,6 +5,7 @@ import app.remoto.core.model.TvControllerFactory
 import app.remoto.core.model.TvProtocol
 import app.remoto.protocol.androidtv.AndroidTvRemoteControllerFactory
 import app.remoto.protocol.bravia.BraviaControllerFactory
+import app.remoto.protocol.firetv.FireTvControllerFactory
 import dagger.Binds
 import dagger.MapKey
 import dagger.Module
@@ -38,6 +39,11 @@ abstract class ControllerModule {
     @IntoMap
     @TvProtocolKey(TvProtocol.SONY_BRAVIA)
     abstract fun bravia(factory: BraviaControllerFactory): TvControllerFactory
+
+    @Binds
+    @IntoMap
+    @TvProtocolKey(TvProtocol.FIRE_TV)
+    abstract fun fireTv(factory: FireTvControllerFactory): TvControllerFactory
 
     companion object {
         @Provides

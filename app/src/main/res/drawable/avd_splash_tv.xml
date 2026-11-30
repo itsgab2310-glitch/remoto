@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Splash "TV turning on" (API 31+): the dark screen lights up CRT-style, a thin horizontal line widens and then
+  opens vertically into the glowing periwinkle screen, while the stand and the glow fade in. ~900ms.
+-->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <path
+                android:name="glow"
+                android:fillAlpha="0"
+                android:pathData="M54,51m-30,0a30,24 0,1 1,60 0a30,24 0,1 1,-60 0">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:type="radial"
+                        android:centerX="54"
+                        android:centerY="51"
+                        android:gradientRadius="30"
+                        android:startColor="#558FA2FF"
+                        android:endColor="#008FA2FF" />
+                </aapt:attr>
+            </path>
+            <path
+                android:name="stand_neck"
+                android:fillAlpha="0"
+                android:fillColor="#FF3A4158"
+                android:pathData="M50,69h8v5h-8z" />
+            <path
+                android:name="stand_base"
+                android:fillAlpha="0"
+                android:fillColor="#FF4A5270"
+                android:pathData="M43.5,73.5h21a1.75,1.75 0,0 1,0 3.5h-21a1.75,1.75 0,0 1,0 -3.5z" />
+            <path
+                android:fillColor="#FF262B3B"
+                android:strokeColor="#33FFFFFF"
+                android:strokeWidth="0.8"
+                android:pathData="M34,32h40a7,7 0,0 1,7 7v24a7,7 0,0 1,-7 7h-40a7,7 0,0 1,-7 -7v-24a7,7 0,0 1,7 -7z" />
+            <path
+                android:fillColor="#FF0D0F14"
+                android:pathData="M35,36h38a4,4 0,0 1,4 4v22a4,4 0,0 1,-4 4h-38a4,4 0,0 1,-4 -4v-22a4,4 0,0 1,4 -4z" />
+            <group
+                android:name="screen"
+                android:pivotX="54"
+                android:pivotY="51"
+                android:scaleX="0.02"
+                android:scaleY="0.04">
+                <path android:pathData="M35,36h38a4,4 0,0 1,4 4v22a4,4 0,0 1,-4 4h-38a4,4 0,0 1,-4 -4v-22a4,4 0,0 1,4 -4z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient
+                            android:type="linear"
+                            android:startX="31"
+                            android:startY="36"
+                            android:endX="77"
+                            android:endY="66"
+                            android:startColor="#FFB8C4FF"
+                            android:centerColor="#FF8FA2FF"
+                            android:endColor="#FF6476E8" />
+                    </aapt:attr>
+                </path>
+            </group>
+            <path
+                android:name="highlight"
+                android:fillAlpha="0"
+                android:fillColor="#40FFFFFF"
+                android:pathData="M35,36h20l-13,30h-7a4,4 0,0 1,-4 -4v-22a4,4 0,0 1,4 -4z" />
+        </vector>
+    </aapt:attr>
+
+    <target android:name="screen">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="260"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleX"
+                    android:valueFrom="0.02"
+                    android:valueTo="1"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="380"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleY"
+                    android:startOffset="260"
+                    android:valueFrom="0.04"
+                    android:valueTo="1"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="stand_neck">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="450"
+                android:propertyName="fillAlpha"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="stand_base">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="450"
+                android:propertyName="fillAlpha"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="glow">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="400"
+                android:interpolator="@android:interpolator/decelerate_quad"
+                android:propertyName="fillAlpha"
+                android:startOffset="480"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="highlight">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="280"
+                android:propertyName="fillAlpha"
+                android:startOffset="620"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+</animated-vector>
