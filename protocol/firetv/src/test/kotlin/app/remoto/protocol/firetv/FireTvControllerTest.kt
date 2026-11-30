@@ -258,6 +258,202 @@ class FireTvControllerTest {
         assertThat(expectTvError { controller.sendKey(RemoteKey.OK) }).isEqualTo(TvError.PairingRequired)
     }
 
+    // ---- fast path: persistent shell & sendevent -----------------------------------------------
+
+    @Test
+    fun `keys go through one persistent shell, not one ADB stream each`() = test {
+        val controller = connected()
+
+        repeat(5) { controller.sendKey(RemoteKey.DOWN) }
+
+        val session = connector.lastSession
+        assertThat(session.streams).hasSize(1)
+        assertThat(session.streams.single().service).isEqualTo("shell:sh")
+        assertThat(session.streamLines.filterNot { FakeAdbSession.isInternal(it) }).hasSize(5)
+        assertThat(session.shellCommands.filterNot { FakeAdbSession.isInternal(it) }).isEmpty()
+        assertThat(controller.inputPath.value)
+            .isEqualTo("input keyevent (persistent shell): no input device with D-pad keys")
+    }
+
+    @Test
+    fun `with a writable remote, keys are injected with sendevent through its key layout`() = test {
+        val controller = rawConnected()
+
+        controller.sendKey(RemoteKey.RIGHT)
+        controller.sendKey(RemoteKey.OK)
+        controller.sendKey(RemoteKey.RED) // not on the remote: input keyevent
+        controller.sendKey(RemoteKey.POWER) // power keys always use input keyevent
+
+        assertThat(connector.lastSession.userCommands).containsExactly(
+            RawKeyCommands.press(REMOTE, 106, 22),
+            RawKeyCommands.press(REMOTE, 353, 23),
+            "input keyevent 183",
+            "input keyevent 26",
+        ).inOrder()
+        assertThat(controller.inputPath.value).isEqualTo(
+            "sendevent $REMOTE \"Amazon Fire TV Remote\" via ${InputSamples.REMOTE_LAYOUT} " +
+                "(15 keys, others via input keyevent)",
+        )
+    }
+
+    @Test
+    fun `the probe lists devices once and checks the ranked candidates in one command`() = test {
+        rawConnected()
+        runCurrent()
+
+        val probes = connector.lastSession.shellCommands.filter { it.startsWith("echo ${InputProbe.DEVICE_MARKER}") }
+        assertThat(connector.lastSession.shellCommands.count { it == Getevent.COMMAND }).isEqualTo(1)
+        val script = probes.single()
+        assertThat(script.indexOf(REMOTE)).isLessThan(script.indexOf(InputSamples.KEYBOARD))
+        assertThat(script).contains("/dev/input/event6") // the air mouse, ranked last
+        assertThat(script).doesNotContain("/dev/input/event0") // touch panel: no D-pad
+    }
+
+    @Test
+    fun `queued raw and fallback presses are coalesced in order`() = test {
+        val controller = rawConnected()
+        runCurrent()
+        val session = connector.lastSession
+        val gate = CompletableDeferred<Unit>()
+        session.gate = gate
+        val first = launch { controller.sendKey(RemoteKey.UP) }
+        runCurrent()
+        val queued = listOf(RemoteKey.RIGHT, RemoteKey.RED, RemoteKey.GREEN, RemoteKey.LEFT)
+            .map { launch { controller.sendKey(it) }.also { runCurrent() } }
+        gate.complete(Unit)
+        (queued + first).forEach { it.join() }
+
+        assertThat(session.userCommands).containsExactly(
+            RawKeyCommands.press(REMOTE, 103, 19),
+            RawKeyCommands.press(REMOTE, 106, 22),
+            "input keyevent 183 184",
+            RawKeyCommands.press(REMOTE, 105, 21),
+        ).inOrder()
+    }
+
+    @Test
+    fun `DOWN and UP become a real hold, and UP without a raw DOWN sends nothing`() = test {
+        val controller = rawConnected()
+
+        controller.sendKey(RemoteKey.HOME, KeyAction.DOWN)
+        controller.sendKey(RemoteKey.HOME, KeyAction.UP)
+        controller.sendKey(RemoteKey.HOME, KeyAction.UP) // already released
+        controller.sendKey(RemoteKey.RED, KeyAction.DOWN) // fallback: long press, nothing to release
+        controller.sendKey(RemoteKey.RED, KeyAction.UP)
+
+        assertThat(connector.lastSession.userCommands).containsExactly(
+            RawKeyCommands.hold(REMOTE, 102, 3),
+            RawKeyCommands.release(REMOTE, 102),
+            "input keyevent --longpress 183",
+        ).inOrder()
+    }
+
+    @Test
+    fun `disconnect releases held keys before closing`() = test {
+        val controller = rawConnected()
+        controller.sendKey(RemoteKey.UP, KeyAction.DOWN)
+        controller.sendKey(RemoteKey.DOWN, KeyAction.DOWN)
+        val session = connector.lastSession
+
+        controller.disconnect()
+
+        assertThat(session.userCommands.drop(2))
+            .containsExactly(RawKeyCommands.release(REMOTE, 103), RawKeyCommands.release(REMOTE, 108))
+        assertThat(session.closed).isTrue()
+        assertThat(controller.inputPath.value).isNull()
+    }
+
+    @Test
+    fun `a device that is not writable falls back to input keyevent`() = test {
+        connector.responder = rawResponder(InputSamples.PROBE_OUTPUT.replace("remoto:writable\n", ""))
+        val controller = connected()
+
+        controller.sendKey(RemoteKey.RIGHT)
+
+        assertThat(connector.lastSession.userCommands).containsExactly("input keyevent 22")
+        assertThat(controller.inputPath.value)
+            .isEqualTo("input keyevent (persistent shell): no writable input device with a D-pad layout")
+    }
+
+    @Test
+    fun `a failing probe falls back to input keyevent`() = test {
+        connector.responder = { command ->
+            when {
+                command == Getevent.COMMAND -> "/system/bin/sh: getevent: inaccessible or not found\n"
+                command.startsWith("dumpsys power") -> "mWakefulness=Awake"
+                else -> ""
+            }
+        }
+        val controller = connected()
+
+        controller.sendKey(RemoteKey.OK)
+
+        assertThat(connector.lastSession.userCommands).containsExactly("input keyevent 23")
+    }
+
+    @Test
+    fun `a sendevent failure on the TV switches to input keyevent and probes again`() = test {
+        val controller = rawConnected()
+        val session = connector.lastSession
+        connector.shellResponder = { line ->
+            if (line.startsWith("sendevent")) "could not open $REMOTE, No such device\n${RawKeyCommands.RAW_FAILED}\n" else ""
+        }
+
+        controller.sendKey(RemoteKey.UP) // the line itself ran `input keyevent` on the TV
+        runCurrent()
+        assertThat(controller.inputPath.value).startsWith("input keyevent")
+        controller.sendKey(RemoteKey.UP)
+        assertThat(session.userCommands.last()).isEqualTo("input keyevent 19")
+
+        connector.shellResponder = { "" }
+        advanceTimeBy(2_000)
+        assertThat(session.shellCommands.count { it == Getevent.COMMAND }).isEqualTo(2)
+        assertThat(controller.inputPath.value).startsWith("sendevent $REMOTE")
+    }
+
+    @Test
+    fun `a dead persistent shell is reopened and the key still goes through`() = test {
+        val controller = connected()
+        controller.sendKey(RemoteKey.UP)
+        val session = connector.lastSession
+        session.streams.single().kill()
+
+        controller.sendKey(RemoteKey.DOWN)
+
+        assertThat(session.streams).hasSize(2)
+        assertThat(session.userCommands).containsExactly("input keyevent 19", "input keyevent 20").inOrder()
+        assertThat(controller.connectionState.value).isEqualTo(ConnectionState.Connected)
+    }
+
+    @Test
+    fun `when the TV refuses a persistent shell, commands run one-shot`() = test {
+        connector.refuseStreams = true
+        val controller = connected()
+
+        controller.sendKey(RemoteKey.UP)
+        controller.sendText("hi")
+
+        assertThat(connector.lastSession.shellCommands.filterNot { FakeAdbSession.isInternal(it) })
+            .containsExactly("input keyevent 19", "input text 'hi'").inOrder()
+        assertThat(controller.inputPath.value).startsWith("input keyevent (one-shot shell)")
+    }
+
+    @Test
+    fun `app launch runs after what the persistent shell has queued`() = test {
+        connector.responder = { if (it.startsWith("for p in")) "${ShellCommands.LAUNCHED_MARKER}\n" else "" }
+        val controller = connected()
+
+        controller.sendKey(RemoteKey.HOME)
+        controller.launchApp(KnownApp.NETFLIX)
+
+        val commands = connector.lastSession.commands.filterNot { it.startsWith("dumpsys") || it == Getevent.COMMAND }
+        assertThat(commands).containsExactly(
+            "input keyevent 3",
+            "echo ${PersistentShell.SYNC_PREFIX}1",
+            ShellCommands.launchApp(KnownApp.NETFLIX.fireTvPackages),
+        ).inOrder()
+    }
+
     // ---- text & apps ---------------------------------------------------------------------------
 
     @Test
@@ -406,6 +602,20 @@ class FireTvControllerTest {
         return controller().also { it.connect() }
     }
 
+    private suspend fun TestScope.rawConnected(): FireTvController {
+        connector.responder = rawResponder(InputSamples.PROBE_OUTPUT)
+        return connected()
+    }
+
+    private fun rawResponder(probeOutput: String): (String) -> String = { command ->
+        when {
+            command == Getevent.COMMAND -> InputSamples.GETEVENT_I
+            command.startsWith("echo ${InputProbe.DEVICE_MARKER}") -> probeOutput
+            command.startsWith("dumpsys power") -> "  mWakefulness=Awake\n"
+            else -> ""
+        }
+    }
+
     private suspend fun expectTvError(block: suspend () -> Unit): TvError {
         try {
             block()
@@ -417,6 +627,7 @@ class FireTvControllerTest {
 
     private companion object {
         const val HOST = "192.168.1.50"
+        const val REMOTE = InputSamples.REMOTE
         val DEVICE = TvDevice(id = "fire-1", name = "Fire TV", host = HOST, protocol = TvProtocol.FIRE_TV)
 
         /** RSA key generation is slow: one key for all tests. */

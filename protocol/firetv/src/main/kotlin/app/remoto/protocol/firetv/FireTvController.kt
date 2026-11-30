@@ -56,13 +56,19 @@ import kotlin.time.Duration.Companion.seconds
  * `TvError.Protocol(`[ERROR_ADB_DISABLED]`)`; no answer ⇒ [TvError.Unreachable]. A connection lost while connected
  * (failed command, failed poll) ⇒ [ConnectionState.Failed] with [TvError.Unreachable].
  *
- * **Keys** are `input keyevent <code>` shell commands, executed in order. Presses queued while a previous command
- * runs are coalesced into one `input keyevent a b c …` (on Fire OS ≤ 8 every `input` call starts a JVM, ~0.3–1 s;
- * coalescing keeps hold-to-repeat from lagging behind). [KeyAction.DOWN] sends a long press (`--longpress`: e.g.
- * HOME held opens the Fire TV quick menu), [KeyAction.UP] is ignored because `input` cannot hold a key.
+ * **Keys** go through one persistent ADB shell ([PersistentShell], opened at connect) — no ADB stream setup per
+ * press. At connect the controller probes the TV's input devices ([InputProbe]); when one of them (normally the Fire
+ * TV remote) can be written, keys are injected as raw input events with the native `sendevent` (a few ms on the TV),
+ * mapped through the device's own key layout so each key produces the same Android key as `input keyevent` would.
+ * [KeyAction.DOWN]/[KeyAction.UP] are then a real hold (released on disconnect, and by a watchdog on the TV if the
+ * UP never arrives). Keys the device cannot produce, power keys, and every key when no device is usable (probe failed,
+ * device not writable, SELinux denial) use `input keyevent` — still slow on Fire OS (~0.5–1.5 s: it starts a JVM),
+ * but written to the persistent shell. Presses queued while a previous write runs are coalesced. [inputPath] tells
+ * which path is in use.
  *
- * **Text** uses `input text`; see [ShellCommands.inputText] for what can be typed (printable ASCII; accents are
- * stripped). **Apps** start through their launcher activity, trying Fire-TV-specific package names first.
+ * **Text** uses `input text` on the persistent shell; see [ShellCommands.inputText] for what can be typed (printable
+ * ASCII; accents are stripped) and how it is quoted. **Apps** start through their launcher activity, trying
+ * Fire-TV-specific package names first, on a one-shot shell once the persistent shell has run what was queued before.
  *
  * **Power state** comes from `dumpsys power`, polled every `pollInterval` (10 s) while connected and shortly after
  * power keys. Volume is not readable: Fire TV forwards volume keys to the TV/soundbar over HDMI-CEC or IR.
@@ -89,6 +95,15 @@ class FireTvController internal constructor(
 
     private val _powerState = MutableStateFlow(PowerState.UNKNOWN)
     override val powerState: StateFlow<PowerState> = _powerState.asStateFlow()
+
+    private val _inputPath = MutableStateFlow<String?>(null)
+
+    /**
+     * Diagnostic: how keys are injected on the current connection (`null` while not connected), e.g.
+     * `sendevent /dev/input/event3 "Amazon Fire TV Remote" via /system/usr/keylayout/Vendor_1949_Product_0404.kl
+     * (24 keys, others via input keyevent)` or `input keyevent (persistent shell): no writable input device`.
+     */
+    val inputPath: StateFlow<String?> = _inputPath.asStateFlow()
 
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val port = device.port ?: DEFAULT_PORT
@@ -177,24 +192,28 @@ class FireTvController internal constructor(
         lock.withLock {
             pairing?.cancel()
             pairing = null
-            session?.close()
+            session?.let {
+                it.releaseHeldKeys()
+                it.close()
+            }
             session = null
         }
+        _inputPath.value = null
         _powerState.value = PowerState.UNKNOWN
         _connectionState.value = ConnectionState.Disconnected
     }
 
     override suspend fun sendKey(key: RemoteKey, action: KeyAction) {
-        if (action == KeyAction.UP) return
         val active = activeSession()
-        active.run(Request.Key(key.fireTvKeyCode, longPress = action == KeyAction.DOWN))
-        if (key in POWER_KEYS) active.refreshPowerSoon()
+        active.run(Request.Key(key, action))
+        if (key in POWER_KEYS && action != KeyAction.UP) active.refreshPowerSoon()
     }
 
     /** Types [text] (see [ShellCommands.inputText] for the characters `input text` can produce). */
     override suspend fun sendText(text: String) {
-        val active = activeSession()
-        for (command in ShellCommands.inputText(text)) active.run(Request.Shell(command))
+        val commands = ShellCommands.inputText(text)
+        if (commands.isEmpty()) return
+        activeSession().run(Request.Lines(commands))
     }
 
     /** Throws [TvError.Protocol] when none of the app's known Fire TV packages is installed. */
@@ -235,8 +254,12 @@ class FireTvController internal constructor(
     }
 
     /** Replaces the current session with one over [adb]. Call under [lock]. */
-    private fun install(adb: AdbSession): Session {
-        session?.close()
+    private suspend fun install(adb: AdbSession): Session {
+        session?.let {
+            it.releaseHeldKeys()
+            it.close()
+        }
+        _inputPath.value = "probing"
         return Session(adb).also {
             session = it
             _connectionState.value = ConnectionState.Connected
@@ -250,6 +273,7 @@ class FireTvController internal constructor(
             session = null
             lost.close()
         }
+        _inputPath.value = null
         _powerState.value = PowerState.UNKNOWN
         _connectionState.value = ConnectionState.Failed(TvError.Unreachable)
     }
@@ -264,26 +288,68 @@ class FireTvController internal constructor(
     private sealed interface Request {
         val result: CompletableDeferred<String>
 
-        class Key(val keyCode: Int, val longPress: Boolean) : Request {
+        /** A key, injected through the persistent shell. */
+        class Key(val key: RemoteKey, val action: KeyAction) : Request {
             override val result = CompletableDeferred<String>()
         }
 
+        /** Command lines written to the persistent shell (no output). */
+        class Lines(val lines: List<String>) : Request {
+            override val result = CompletableDeferred<String>()
+        }
+
+        /** A command whose output is needed: a one-shot shell, run after what the persistent shell has queued. */
         class Shell(val command: String) : Request {
             override val result = CompletableDeferred<String>()
         }
     }
 
+    /** How keys are injected on a session. */
+    private sealed interface InputPath {
+        val description: String
+
+        data class KeyEvents(val reason: String, val persistent: Boolean) : InputPath {
+            override val description: String
+                get() = "input keyevent (${if (persistent) "persistent" else "one-shot"} shell): $reason"
+        }
+
+        data class Raw(val raw: RawInputDevice, val persistent: Boolean) : InputPath {
+            override val description: String
+                get() = "sendevent ${raw.device.path} \"${raw.device.name}\" via " +
+                    "${raw.layoutFile ?: "built-in Generic.kl"} (${raw.scanCodes.size} keys, others via input keyevent)" +
+                    if (persistent) "" else " over one-shot shells"
+        }
+    }
+
     /**
-     * A live ADB connection with its command worker (one shell command at a time, consecutive key presses
-     * coalesced) and its power-state poller.
+     * A live ADB connection with its persistent shell, its command worker (one request at a time, consecutive key
+     * presses coalesced), its input-device probe and its power-state poller.
      */
     private inner class Session(private val adb: AdbSession) {
         private val job = SupervisorJob(scope.coroutineContext[Job])
         private val sessionScope = CoroutineScope(scope.coroutineContext + job)
         private val requests = Channel<Request>(Channel.UNLIMITED)
         private val powerRefresh = Channel<Unit>(Channel.CONFLATED)
+        private val reprobe = Channel<Unit>(Channel.CONFLATED)
+        private val shell = PersistentShell(adb) { marker ->
+            if (marker == RawKeyCommands.RAW_FAILED) {
+                input = InputPath.KeyEvents("sendevent failed, probing again", persistent = true)
+                reprobe.trySend(Unit)
+            }
+        }
+        private val probed = CompletableDeferred<Unit>()
+
+        @Volatile private var input: InputPath = InputPath.KeyEvents("probing", persistent = true)
+            set(value) {
+                field = value
+                if (session === this) _inputPath.value = value.description
+            }
+
+        /** Raw keys held down (DOWN sent, UP not yet), with the device they were pressed on. */
+        private val held = java.util.concurrent.ConcurrentHashMap<RemoteKey, Pair<String, Int>>()
 
         fun start() {
+            sessionScope.launch { prepareInput() }
             sessionScope.launch { processRequests() }
             sessionScope.launch { pollPower() }
         }
@@ -303,9 +369,24 @@ class FireTvController internal constructor(
             powerRefresh.trySend(Unit)
         }
 
+        /** Sends key-ups for held keys (best effort, bounded), so no key stays down when the app lets go. */
+        suspend fun releaseHeldKeys() {
+            val lines = held.values.map { (device, scanCode) -> RawKeyCommands.release(device, scanCode) }
+            held.clear()
+            if (lines.isEmpty()) return
+            withTimeoutOrNull(RELEASE_TIMEOUT) {
+                try {
+                    shell.write(lines)
+                } catch (e: TvException) {
+                    // The TV-side watchdog releases them.
+                }
+            }
+        }
+
         fun close() {
             requests.close()
             job.cancel()
+            shell.close()
             adb.close()
             while (true) {
                 val pending = requests.tryReceive().getOrNull() ?: break
@@ -313,16 +394,69 @@ class FireTvController internal constructor(
             }
         }
 
+        // ---- input path ----
+
+        private suspend fun prepareInput() {
+            try {
+                shell.open()
+                probeInput()
+            } catch (e: TvException) {
+                if (e.error == TvError.Unreachable) return onConnectionLost(this)
+            } finally {
+                probed.complete(Unit)
+            }
+            var attempts = 0
+            for (unit in reprobe) {
+                if (++attempts > MAX_REPROBES) break
+                delay(REPROBE_DELAY)
+                try {
+                    probeInput()
+                } catch (e: TvException) {
+                    if (e.error == TvError.Unreachable) return onConnectionLost(this)
+                }
+            }
+        }
+
+        /** Lists the input devices and picks one for `sendevent`, or falls back to `input keyevent`. */
+        private suspend fun probeInput() {
+            val persistent = !shell.unavailable
+            val candidates = InputProbe.rank(Getevent.parse(runProbe(Getevent.COMMAND)))
+                .take(InputProbe.MAX_CANDIDATES)
+            input = if (candidates.isEmpty()) {
+                InputPath.KeyEvents("no input device with D-pad keys", persistent)
+            } else {
+                val probes = InputProbe.parseProbe(runProbe(InputProbe.probeScript(candidates)))
+                InputProbe.choose(candidates, probes)?.let { InputPath.Raw(it, persistent) }
+                    ?: InputPath.KeyEvents("no writable input device with a D-pad layout", persistent)
+            }
+        }
+
+        /** A probe command; anything but a lost connection just means "no output". */
+        private suspend fun runProbe(command: String): String = try {
+            adb.shell(command)
+        } catch (e: TvException) {
+            if (e.error == TvError.Unreachable) throw e
+            ""
+        }
+
+        // ---- requests ----
+
         private suspend fun processRequests() {
             var carried: Request? = null
+            var waitedForProbe = false
             while (true) {
                 val first = carried ?: requests.receiveCatching().getOrNull() ?: return
                 carried = null
+                if (first is Request.Key && !waitedForProbe) {
+                    // The very first keys wait (briefly) for the probe, so they already take the fast path.
+                    withTimeoutOrNull(config.probeWait) { probed.await() }
+                    waitedForProbe = true
+                }
                 val batch = mutableListOf(first)
                 if (first is Request.Key) {
                     while (batch.size < MAX_KEY_BATCH) {
                         val next = requests.tryReceive().getOrNull() ?: break
-                        if (next is Request.Key && next.longPress == first.longPress) batch += next else {
+                        if (next is Request.Key && next.action == first.action) batch += next else {
                             carried = next
                             break
                         }
@@ -333,12 +467,22 @@ class FireTvController internal constructor(
         }
 
         private suspend fun execute(batch: List<Request>) {
-            val command = when (val first = batch.firstOrNull() ?: return) {
-                is Request.Shell -> first.command
-                is Request.Key -> ShellCommands.keyEvents(batch.map { (it as Request.Key).keyCode }, first.longPress)
-            }
+            val first = batch.firstOrNull() ?: return
             try {
-                val output = adb.shell(command)
+                val output = when (first) {
+                    is Request.Shell -> {
+                        shell.sync(config.syncTimeout)
+                        adb.shell(first.command)
+                    }
+                    is Request.Lines -> {
+                        shell.write(first.lines)
+                        ""
+                    }
+                    is Request.Key -> {
+                        shell.write(keyLines(batch.map { (it as Request.Key).key }, first.action))
+                        ""
+                    }
+                }
                 batch.forEach { it.result.complete(output) }
             } catch (e: TvException) {
                 batch.forEach { it.result.completeExceptionally(e) }
@@ -347,6 +491,44 @@ class FireTvController internal constructor(
                 // Cancelled by close(): no-op for the requests completed above.
                 batch.forEach { it.result.completeExceptionally(closedError()) }
             }
+        }
+
+        /**
+         * Shell lines for [keys] (all with [action]), in order: a `sendevent` line per key the raw device can
+         * produce, consecutive other keys merged into one `input keyevent`.
+         */
+        private fun keyLines(keys: List<RemoteKey>, action: KeyAction): List<String> {
+            val raw = (input as? InputPath.Raw)?.raw
+            val lines = mutableListOf<String>()
+            val keyEvents = mutableListOf<Int>()
+            fun flushKeyEvents() {
+                if (keyEvents.isNotEmpty()) lines += ShellCommands.keyEvents(keyEvents, action == KeyAction.DOWN)
+                keyEvents.clear()
+            }
+            for (key in keys) {
+                if (action == KeyAction.UP) {
+                    // Only raw holds can be released; `input keyevent --longpress` already ended by itself.
+                    val (device, scanCode) = held.remove(key) ?: continue
+                    flushKeyEvents()
+                    lines += RawKeyCommands.release(device, scanCode)
+                    continue
+                }
+                val scanCode = raw?.scanCodes?.get(key)
+                if (raw == null || scanCode == null) {
+                    keyEvents += key.fireTvKeyCode
+                    continue
+                }
+                flushKeyEvents()
+                val device = raw.device.path
+                lines += if (action == KeyAction.DOWN) {
+                    held[key] = device to scanCode
+                    RawKeyCommands.hold(device, scanCode, key.fireTvKeyCode)
+                } else {
+                    RawKeyCommands.press(device, scanCode, key.fireTvKeyCode)
+                }
+            }
+            flushKeyEvents()
+            return lines
         }
 
         private suspend fun pollPower() {
@@ -379,6 +561,9 @@ class FireTvController internal constructor(
         const val ERROR_ADB_TLS = "adb_tls_unsupported"
 
         private const val MAX_KEY_BATCH = 20
+        private const val MAX_REPROBES = 5
+        private val REPROBE_DELAY = 1.seconds
+        private val RELEASE_TIMEOUT = 1.seconds
         private val POWER_SETTLE_DELAY = 1500.milliseconds
         private val POWER_KEYS = setOf(RemoteKey.POWER, RemoteKey.POWER_ON, RemoteKey.POWER_OFF)
     }
@@ -392,4 +577,8 @@ internal data class FireTvConfig(
     val pollInterval: Duration = 10.seconds,
     /** Max wait for one queued command (key, text chunk, app launch) to complete. */
     val commandTimeout: Duration = 10.seconds,
+    /** How long the first key after connecting waits for the input-device probe (else it uses `input keyevent`). */
+    val probeWait: Duration = 3.seconds,
+    /** How long an app launch waits for the persistent shell to run what was queued before it. */
+    val syncTimeout: Duration = 3.seconds,
 )

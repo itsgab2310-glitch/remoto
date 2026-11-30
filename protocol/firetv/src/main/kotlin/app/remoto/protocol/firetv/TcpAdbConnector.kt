@@ -3,12 +3,15 @@ package app.remoto.protocol.firetv
 import app.remoto.core.model.TvError
 import app.remoto.core.model.TvException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
@@ -20,11 +23,15 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import kotlin.time.Duration
 
 /**
  * Minimal ADB host-side client over TCP — just the subset a remote needs: the `CNXN`/`AUTH` handshake (RSA
- * signature, then public-key prompt) and sequential `shell:` commands (`OPEN` → `WRTE`… → `CLSE`).
+ * signature, then public-key prompt), one-shot `shell:` commands (`OPEN` → `WRTE`… → `CLSE`) and long-lived
+ * streams written to by the host (a persistent shell), multiplexed on one socket by a reader thread.
  * Follows AOSP `packages/modules/adb/protocol.txt`. No TLS (Android 11+ "Wireless debugging" pairing is a different,
  * TLS-only service on a random port: Fire TV's "ADB debugging" listens in clear text on 5555).
  *
@@ -51,8 +58,7 @@ internal class TcpAdbConnector(
                 openSocket(socket, host, port)
                 val wire = AdbWire(socket)
                 val maxPayload = handshake(socket, wire, key, promptTimeout, onPrompt)
-                socket.soTimeout = commandTimeout.millis()
-                TcpAdbSession(socket, wire, maxPayload, ioDispatcher)
+                TcpAdbSession(socket, wire, maxPayload, ioDispatcher, commandTimeout)
             }
         } catch (e: Throwable) {
             socket.closeQuietly()
@@ -152,54 +158,225 @@ internal class TcpAdbConnector(
     }
 }
 
-/** An authenticated connection; commands are serialized by [mutex]. */
+/**
+ * An authenticated connection. A daemon reader thread owns the socket's input: it routes every packet to its stream
+ * by local id, acknowledges remote output at once (so a stream nobody reads never stalls adbd) and fails every
+ * stream when the socket breaks. Writers share the socket's output under [writeLock].
+ *
+ * Idle connections are fine (no read timeout: a persistent shell is silent most of the time); every operation that
+ * waits for the TV is bounded by [commandTimeout] instead, and a timeout closes the connection like a lost one.
+ */
 private class TcpAdbSession(
     private val socket: Socket,
     private val wire: AdbWire,
     private val maxPayload: Int,
     private val ioDispatcher: CoroutineDispatcher,
+    private val commandTimeout: Duration,
 ) : AdbSession {
-    private val mutex = Mutex()
-    private var nextLocalId = 1
+    private val streams = ConcurrentHashMap<Int, TcpStream>()
+    private val nextLocalId = AtomicInteger(1)
+    private val writeLock = Any()
+    @Volatile private var lost = false
 
-    override suspend fun shell(command: String): String = mutex.withLock {
+    init {
+        socket.soTimeout = 0
+        thread(isDaemon = true, name = "adb-reader") { readLoop() }
+    }
+
+    override suspend fun shell(command: String): String {
+        val output = ByteArrayOutputStream()
+        val stream = open("shell:$command") { chunk ->
+            synchronized(output) { if (output.size() < MAX_OUTPUT) output.write(chunk) }
+        }
+        try {
+            bounded { stream.closed.await() }
+        } finally {
+            stream.close()
+        }
+        if (!stream.accepted) throw TvException(TvError.Protocol("The TV refused the shell service"))
+        return synchronized(output) { output.toString(Charsets.UTF_8.name()) }
+    }
+
+    override suspend fun openStream(service: String, onOutput: (ByteArray) -> Unit): AdbStream {
+        val stream = open(service, onOutput)
+        try {
+            bounded {
+                try {
+                    stream.opened.await()
+                } catch (e: TvException) {
+                    if (e.error == TvError.Unreachable) throw e // else refused: reported below
+                }
+            }
+        } catch (e: Throwable) {
+            stream.close()
+            throw e
+        }
+        if (!stream.accepted) {
+            stream.close()
+            throw TvException(TvError.Protocol("The TV refused the $service service"))
+        }
+        return stream
+    }
+
+    override fun close() {
+        connectionLost()
+    }
+
+    /** Registers a stream and sends its `OPEN`. */
+    private suspend fun open(service: String, onOutput: (ByteArray) -> Unit): TcpStream {
+        val destination = service.encodeToByteArray() + 0
+        require(destination.size <= maxPayload) { "Command too long (${destination.size} > $maxPayload bytes)" }
+        val stream = TcpStream(nextLocalId.getAndIncrement(), onOutput)
+        streams[stream.localId] = stream
+        if (lost) stream.fail(lostError())
+        send(AdbMessage.OPEN, stream.localId, 0, destination)
+        return stream
+    }
+
+    /** Runs [block] within [commandTimeout]; a timeout means the TV stopped answering: the connection is dropped. */
+    private suspend fun <T> bounded(block: suspend () -> T): T = try {
+        withTimeout(commandTimeout) { block() }
+    } catch (e: TimeoutCancellationException) {
+        close()
+        throw TvException(TvError.Unreachable, "The TV did not answer within $commandTimeout", e)
+    }
+
+    /** Writes one packet from a coroutine; a broken socket drops the connection. */
+    private suspend fun send(command: Int, arg0: Int, arg1: Int, payload: ByteArray = ByteArray(0)) {
         withContext(ioDispatcher) {
             try {
-                exec(command)
+                if (lost) throw IOException("closed")
+                synchronized(writeLock) { wire.write(command, arg0, arg1, payload) }
             } catch (e: IOException) {
-                close()
-                throw TvException(TvError.Unreachable, "ADB connection lost", e)
+                connectionLost()
+                throw lostError(e)
             }
         }
     }
 
-    private fun exec(command: String): String {
-        val destination = "shell:$command".encodeToByteArray() + 0
-        require(destination.size <= maxPayload) { "Command too long (${destination.size} > $maxPayload bytes)" }
-        val localId = nextLocalId++
-        wire.write(AdbMessage.OPEN, localId, 0, destination)
-        val output = ByteArrayOutputStream()
-        var remoteId = 0
-        while (true) {
-            val message = wire.read()
-            if (message.arg1 != localId) continue // late message for an earlier stream
-            when (message.command) {
-                AdbMessage.OKAY -> remoteId = message.arg0
-                AdbMessage.WRTE -> {
-                    remoteId = message.arg0
-                    if (output.size() < MAX_OUTPUT) output.write(message.payload)
-                    wire.write(AdbMessage.OKAY, localId, remoteId)
-                }
-                AdbMessage.CLSE -> {
-                    if (remoteId == 0) throw TvException(TvError.Protocol("The TV refused the shell service"))
-                    wire.write(AdbMessage.CLSE, localId, remoteId)
-                    return output.toString(Charsets.UTF_8.name())
-                }
+    /** Writes one packet from the reader thread or [TcpStream.close]; failures surface through the reader. */
+    private fun sendQuietly(command: Int, arg0: Int, arg1: Int) {
+        try {
+            if (!lost) synchronized(writeLock) { wire.write(command, arg0, arg1) }
+        } catch (e: IOException) {
+            connectionLost()
+        }
+    }
+
+    private fun readLoop() {
+        try {
+            while (!lost) dispatch(wire.read())
+        } catch (e: IOException) {
+            // Socket closed or broken.
+        } finally {
+            connectionLost()
+        }
+    }
+
+    private fun dispatch(message: AdbMessage) {
+        val stream = streams[message.arg1] ?: return // late packet for a stream already closed
+        when (message.command) {
+            AdbMessage.OKAY -> stream.onOkay(message.arg0)
+            AdbMessage.WRTE -> {
+                stream.onData(message.arg0, message.payload)
+                sendQuietly(AdbMessage.OKAY, stream.localId, message.arg0)
+            }
+            AdbMessage.CLSE -> {
+                streams.remove(stream.localId)
+                if (stream.remoteId != 0) sendQuietly(AdbMessage.CLSE, stream.localId, stream.remoteId)
+                stream.onRemoteClose()
             }
         }
     }
 
-    override fun close() = socket.closeQuietly()
+    private fun connectionLost() {
+        lost = true
+        socket.closeQuietly()
+        val error = lostError()
+        streams.values.forEach { it.fail(error) }
+        streams.clear()
+    }
+
+    private fun lostError(cause: Throwable? = null) = TvException(TvError.Unreachable, "ADB connection lost", cause)
+
+    private inner class TcpStream(val localId: Int, private val onOutput: (ByteArray) -> Unit) : AdbStream {
+        @Volatile var remoteId = 0
+
+        /** Completes when adbd accepts the `OPEN`. */
+        val opened = CompletableDeferred<Unit>()
+
+        /** Completes normally when the remote side closes the stream, exceptionally when the connection is lost. */
+        val closed = CompletableDeferred<Unit>()
+
+        /** True once adbd accepted the stream (a `CLSE` without a prior `OKAY` is a refusal). */
+        val accepted: Boolean get() = remoteId != 0
+
+        private val writeMutex = Mutex()
+        @Volatile private var pendingAck: CompletableDeferred<Unit>? = null
+        @Volatile private var closedLocally = false
+
+        override val isOpen: Boolean get() = !closed.isCompleted && !closedLocally
+
+        fun onOkay(remote: Int) {
+            if (remoteId == 0) {
+                remoteId = remote
+                opened.complete(Unit)
+            } else {
+                pendingAck?.complete(Unit)
+            }
+        }
+
+        fun onData(remote: Int, payload: ByteArray) {
+            if (remoteId == 0) {
+                remoteId = remote
+                opened.complete(Unit)
+            }
+            try {
+                onOutput(payload)
+            } catch (e: RuntimeException) {
+                // A faulty consumer must not kill the reader thread.
+            }
+        }
+
+        fun onRemoteClose() {
+            val error = closedError()
+            opened.completeExceptionally(error)
+            pendingAck?.completeExceptionally(error)
+            closed.complete(Unit)
+        }
+
+        fun fail(error: TvException) {
+            opened.completeExceptionally(error)
+            pendingAck?.completeExceptionally(error)
+            closed.completeExceptionally(error)
+        }
+
+        override suspend fun write(data: ByteArray) = writeMutex.withLock {
+            var offset = 0
+            while (offset < data.size) {
+                val end = minOf(data.size, offset + maxPayload)
+                val ack = CompletableDeferred<Unit>()
+                pendingAck = ack // before sending, so the OKAY cannot be missed
+                if (lost) throw lostError()
+                if (!isOpen) throw closedError()
+                send(AdbMessage.WRTE, localId, remoteId, data.copyOfRange(offset, end))
+                bounded { ack.await() }
+                offset = end
+            }
+        }
+
+        override fun close() {
+            if (closedLocally) return
+            closedLocally = true
+            val error = closedError()
+            pendingAck?.completeExceptionally(error)
+            opened.completeExceptionally(error)
+            closed.complete(Unit)
+            if (streams.remove(localId) != null && remoteId != 0) sendQuietly(AdbMessage.CLSE, localId, remoteId)
+        }
+
+        private fun closedError() = TvException(TvError.Protocol(AdbStream.STREAM_CLOSED), "ADB stream closed")
+    }
 
     private companion object {
         const val MAX_OUTPUT = 1 shl 20

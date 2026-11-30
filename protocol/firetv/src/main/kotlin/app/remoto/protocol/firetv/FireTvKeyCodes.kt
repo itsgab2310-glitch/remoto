@@ -53,3 +53,58 @@ internal val RemoteKey.fireTvKeyCode: Int
         RemoteKey.DEL -> 67 // KEYCODE_DEL
         RemoteKey.ENTER -> 66 // KEYCODE_ENTER
     }
+
+/**
+ * The Android key name of [fireTvKeyCode] as written in key layout (`.kl`) files (`KEYCODE_` without the prefix),
+ * used to find the scan code that produces the same Android key when injected with `sendevent`.
+ */
+internal val RemoteKey.androidKeyLabel: String
+    get() = when (this) {
+        RemoteKey.POWER -> "POWER"
+        RemoteKey.POWER_ON -> "WAKEUP"
+        RemoteKey.POWER_OFF -> "SLEEP"
+        RemoteKey.UP -> "DPAD_UP"
+        RemoteKey.DOWN -> "DPAD_DOWN"
+        RemoteKey.LEFT -> "DPAD_LEFT"
+        RemoteKey.RIGHT -> "DPAD_RIGHT"
+        RemoteKey.OK -> "DPAD_CENTER"
+        RemoteKey.BACK -> "BACK"
+        RemoteKey.HOME -> "HOME"
+        RemoteKey.MENU -> "MENU"
+        RemoteKey.PLAY -> "MEDIA_PLAY"
+        RemoteKey.PAUSE -> "MEDIA_PAUSE"
+        RemoteKey.PLAY_PAUSE -> "MEDIA_PLAY_PAUSE"
+        RemoteKey.STOP -> "MEDIA_STOP"
+        RemoteKey.FAST_FORWARD -> "MEDIA_FAST_FORWARD"
+        RemoteKey.REWIND -> "MEDIA_REWIND"
+        RemoteKey.NEXT -> "MEDIA_NEXT"
+        RemoteKey.PREVIOUS -> "MEDIA_PREVIOUS"
+        RemoteKey.VOLUME_UP -> "VOLUME_UP"
+        RemoteKey.VOLUME_DOWN -> "VOLUME_DOWN"
+        RemoteKey.MUTE -> "VOLUME_MUTE" // KEYCODE_VOLUME_MUTE (164); "MUTE" in .kl files is the microphone mute (91)
+        RemoteKey.CHANNEL_UP -> "CHANNEL_UP"
+        RemoteKey.CHANNEL_DOWN -> "CHANNEL_DOWN"
+        RemoteKey.INPUT -> "TV_INPUT"
+        RemoteKey.INFO -> "INFO"
+        RemoteKey.GUIDE -> "GUIDE"
+        RemoteKey.SETTINGS -> "SETTINGS"
+        RemoteKey.SEARCH -> "SEARCH"
+        RemoteKey.ASSISTANT -> "ASSIST"
+        RemoteKey.CAPTIONS -> "CAPTIONS"
+        RemoteKey.DIGIT_0 -> "0"
+        RemoteKey.DIGIT_1 -> "1"
+        RemoteKey.DIGIT_2 -> "2"
+        RemoteKey.DIGIT_3 -> "3"
+        RemoteKey.DIGIT_4 -> "4"
+        RemoteKey.DIGIT_5 -> "5"
+        RemoteKey.DIGIT_6 -> "6"
+        RemoteKey.DIGIT_7 -> "7"
+        RemoteKey.DIGIT_8 -> "8"
+        RemoteKey.DIGIT_9 -> "9"
+        RemoteKey.RED -> "PROG_RED"
+        RemoteKey.GREEN -> "PROG_GREEN"
+        RemoteKey.YELLOW -> "PROG_YELLOW"
+        RemoteKey.BLUE -> "PROG_BLUE"
+        RemoteKey.DEL -> "DEL"
+        RemoteKey.ENTER -> "ENTER"
+    }
