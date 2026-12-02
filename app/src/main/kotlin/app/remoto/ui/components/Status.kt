@@ -15,6 +15,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.State
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -71,17 +73,19 @@ fun StatusDot(status: ConnectionUi, modifier: Modifier = Modifier, size: Dp = 10
     }
     // Infinite transitions only run in the states that need them (no idle frames when connected / offline).
     val animated = !reduce && status in setOf(ConnectionUi.CONNECTING, ConnectionUi.RECONNECTING, ConnectionUi.PAIRING_NEEDED)
-    var ring = 0f
-    var dotAlpha = 1f
+    // Animated values are State objects read only inside the Canvas draw lambda, so the dot redraws every frame
+    // without recomposing.
+    var ring: State<Float> = ZeroState
+    var dotAlpha: State<Float> = OneState
     if (animated) {
         val transition = rememberInfiniteTransition(label = "status")
         when (status) {
             ConnectionUi.CONNECTING -> ring = transition.animateFloat(
                 0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart), label = "ring",
-            ).value
+            )
             ConnectionUi.RECONNECTING -> dotAlpha = transition.animateFloat(
                 1f, 0.35f, infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breathe",
-            ).value
+            )
             else -> dotAlpha = transition.animateFloat(
                 1f,
                 1f,
@@ -96,15 +100,15 @@ fun StatusDot(status: ConnectionUi, modifier: Modifier = Modifier, size: Dp = 10
                     },
                 ),
                 label = "blink",
-            ).value
+            )
         }
     }
     Canvas(modifier.size(size * 3)) {
         val r = size.toPx() / 2f
         if (status == ConnectionUi.CONNECTING && animated) {
             drawCircle(
-                color.copy(alpha = 0.6f * (1f - ring)),
-                radius = r * (1f + ring * 1.9f),
+                color.copy(alpha = 0.6f * (1f - ring.value)),
+                radius = r * (1f + ring.value * 1.9f),
                 style = Stroke(width = 1.5.dp.toPx()),
             )
         }
@@ -118,7 +122,7 @@ fun StatusDot(status: ConnectionUi, modifier: Modifier = Modifier, size: Dp = 10
                 radius = r * (1.2f + 2f * bloom.value),
             )
         }
-        drawCircle(color.copy(alpha = dotAlpha), radius = r)
+        drawCircle(color.copy(alpha = dotAlpha.value), radius = r)
     }
 }
 
@@ -152,3 +156,6 @@ fun StatusChip(status: ConnectionUi, deviceLine: String?, modifier: Modifier = M
         }
     }
 }
+
+private val ZeroState: State<Float> = mutableFloatStateOf(0f)
+private val OneState: State<Float> = mutableFloatStateOf(1f)

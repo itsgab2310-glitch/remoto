@@ -520,6 +520,13 @@ class SamsungControllerTest {
     // ---- connection lifecycle ---------------------------------------------------------------------
 
     @Test
+    fun `an oversized message from the TV drops the connection instead of being parsed`() = test {
+        val controller = connected()
+        tv.broadcast("x".repeat(MAX_INBOUND_MESSAGE_CHARS + 1))
+        controller.awaitState(ConnectionState.Failed(TvError.Unreachable))
+    }
+
+    @Test
     fun `socket drop moves to Failed Unreachable and connect recovers`() = test {
         val controller = connected()
         tv.dropAll()

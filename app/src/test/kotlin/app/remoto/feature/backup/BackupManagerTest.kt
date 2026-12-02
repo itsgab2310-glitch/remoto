@@ -97,6 +97,21 @@ class BackupManagerTest {
     }
 
     @Test
+    fun `replace drops the secrets of a TV whose address changes, keeps them otherwise`() = runTest {
+        val env = Env(this)
+        val text = env.manager.exportAll()
+        val moved = env.manager.parse(text) as BackupParseResult.Ok
+        val contents = moved.contents.copy(tvs = moved.contents.tvs.map { it.copy(host = "192.168.1.200") })
+        env.manager.restore(contents, RestoreMode.REPLACE)
+        assertThat(env.credentials.removedScopes).containsExactly("androidtv/tv-1", "bravia:tv-1")
+        assertThat(env.tvs.state.value.single().host).isEqualTo("192.168.1.200")
+
+        val sameHost = Env(this)
+        sameHost.manager.restore((sameHost.manager.parse(sameHost.manager.exportAll()) as BackupParseResult.Ok).contents, RestoreMode.REPLACE)
+        assertThat(sameHost.credentials.removedScopes).isEmpty()
+    }
+
+    @Test
     fun `invalid files are rejected`() = runTest {
         val env = Env(this)
         assertThat(env.manager.parse("{}")).isEqualTo(BackupParseResult.Invalid(BackupError.NOT_A_BACKUP))

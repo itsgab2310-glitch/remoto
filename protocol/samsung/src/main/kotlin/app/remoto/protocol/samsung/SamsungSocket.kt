@@ -80,6 +80,11 @@ internal class SamsungSocket(
     }
 
     override fun onMessage(webSocket: WebSocket, text: String) {
+        // Real TV messages are a few KiB; refuse (and drop the connection on) anything absurd from a hostile device.
+        if (text.length > MAX_INBOUND_MESSAGE_CHARS) {
+            webSocket.close(1009, "message too big")
+            return
+        }
         val (event, data) = SamsungMessages.parseEvent(text) ?: return
         when (event) {
             SamsungMessages.EVENT_CONNECT -> connected.complete(data)
@@ -118,3 +123,6 @@ internal class SamsungSocket(
         const val NORMAL_CLOSURE = 1000
     }
 }
+
+/** Upper bound for one inbound WebSocket text message (1 Mi chars). */
+internal const val MAX_INBOUND_MESSAGE_CHARS = 1 shl 20

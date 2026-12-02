@@ -66,6 +66,9 @@ class BackupManager @Inject constructor(
             existing.filter { it.id !in keep }.forEach { forgetTvs.forget(it.id) }
             contents.tvs.forEach { tv ->
                 val current = existing.firstOrNull { it.id == tv.id }
+                if (current != null && (current.host != tv.host || current.protocol != tv.protocol)) {
+                    forgetTvs.forgetCredentials(tv.id)
+                }
                 tvRepository.upsert(tv.copy(lastConnectedAt = current?.lastConnectedAt))
             }
         } else {

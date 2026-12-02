@@ -25,6 +25,15 @@ class ForgetTvs @Inject constructor(
         credentialScopes(id).forEach { credentials.removeScope(it) }
     }
 
+    /**
+     * Drops the stored pairing secrets of [id] but keeps the saved TV, e.g. when a restored backup moves it to a
+     * different address: secrets must never be sent to a host they were not issued by.
+     */
+    suspend fun forgetCredentials(id: String) {
+        if (sessionManager.device.value?.id == id) sessionManager.clearSelection()
+        credentialScopes(id).forEach { credentials.removeScope(it) }
+    }
+
     /** Forgets every saved TV. */
     suspend fun forgetAll() {
         tvRepository.devices.first().forEach { forget(it.id) }

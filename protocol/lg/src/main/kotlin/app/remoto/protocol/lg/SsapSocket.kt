@@ -228,6 +228,11 @@ internal class SsapSocket(url: String) : Socket(url) {
     }
 
     override fun onMessage(webSocket: WebSocket, text: String) {
+        // Real TV messages are a few KiB; refuse (and drop the connection on) anything absurd from a hostile device.
+        if (text.length > MAX_INBOUND_MESSAGE_CHARS) {
+            webSocket.close(1009, "message too big")
+            return
+        }
         val message = try {
             json.parseToJsonElement(text) as? JsonObject
         } catch (e: Exception) {
@@ -285,3 +290,6 @@ internal class PointerSocket(url: String) : Socket(url) {
         fun buttonFrame(name: String) = "type:button\nname:$name\n\n"
     }
 }
+
+/** Upper bound for one inbound WebSocket text message (1 Mi chars). */
+internal const val MAX_INBOUND_MESSAGE_CHARS = 1 shl 20
