@@ -50,18 +50,23 @@ class NsdRecordSource @Inject constructor(@param:ApplicationContext private val 
         }
         listeners.forEach { (type, listener) ->
             runCatching { nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener) }
+                .onSuccess { listener.registered.set(true) }
         }
         awaitClose {
-            listeners.forEach { (_, listener) -> if (listener.started.get()) runCatching { nsd.stopServiceDiscovery(listener) } }
+            // Stop every registered listener, even one whose onDiscoveryStarted has not arrived yet (a scan cancelled
+            // within milliseconds), or the system keeps multicasting for it. A listener the system already dropped
+            // makes stopServiceDiscovery throw, which is ignored.
+            listeners.forEach { (_, listener) -> if (listener.registered.get()) runCatching { nsd.stopServiceDiscovery(listener) } }
             resolver.close()
         }
     }
 
     private class DiscoveryListener(private val onFound: (NsdServiceInfo) -> Unit) : NsdManager.DiscoveryListener {
-        val started = AtomicBoolean(false)
-        override fun onDiscoveryStarted(serviceType: String) = started.set(true)
-        override fun onDiscoveryStopped(serviceType: String) = started.set(false)
-        override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) = started.set(false)
+        /** `discoverServices` accepted this listener and it was not dropped since. */
+        val registered = AtomicBoolean(false)
+        override fun onDiscoveryStarted(serviceType: String) = Unit
+        override fun onDiscoveryStopped(serviceType: String) = registered.set(false)
+        override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) = registered.set(false)
         override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
         override fun onServiceFound(serviceInfo: NsdServiceInfo) = onFound(serviceInfo)
         override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit

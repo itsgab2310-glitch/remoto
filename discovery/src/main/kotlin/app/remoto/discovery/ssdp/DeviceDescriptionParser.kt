@@ -18,6 +18,8 @@ object DeviceDescriptionParser {
 
     /** @return `null` when [xml] is not well-formed or has no `device` element. */
     fun parse(xml: String): DeviceDescription? = runCatching {
+        // Android's parser ignores most hardening features below: refuse any DTD up front (entity expansion / XXE).
+        if (DOCTYPE.containsMatchIn(xml)) return null
         val document = newFactory().newDocumentBuilder().parse(InputSource(StringReader(xml)))
         val device = document.getElementsByTagNameLocal("device").firstOrNull() ?: return null
         DeviceDescription(
@@ -26,6 +28,8 @@ object DeviceDescriptionParser {
             modelName = device.childText("modelName"),
         )
     }.getOrNull()
+
+    private val DOCTYPE = Regex("<!DOCTYPE", RegexOption.IGNORE_CASE)
 
     private fun newFactory() = DocumentBuilderFactory.newInstance().apply {
         isNamespaceAware = true

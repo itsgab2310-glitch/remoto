@@ -59,7 +59,7 @@ internal class RokuApi(
 
     private suspend fun execute(request: Request): String = withContext(ioDispatcher) {
         val (code, body) = try {
-            client.newCall(request).execute().use { r -> r.code to r.body?.string().orEmpty() }
+            client.newCall(request).execute().use { r -> r.code to r.body?.stringCapped().orEmpty() }
         } catch (e: InterruptedIOException) {
             throw TvException(TvError.Timeout, "Roku did not answer in time", e)
         } catch (e: IOException) {
@@ -73,3 +73,14 @@ internal class RokuApi(
         }
     }
 }
+
+
+/** The body as text, failing with an [java.io.IOException] beyond [max] bytes (a hostile LAN device could stream forever). */
+internal fun okhttp3.ResponseBody.stringCapped(max: Long = MAX_RESPONSE_BYTES): String {
+    val source = source()
+    if (source.request(max + 1)) throw java.io.IOException("Response larger than $max bytes")
+    return source.buffer.readString(contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8)
+}
+
+/** Real answers are a few KB (a Roku app list maybe a hundred). */
+internal const val MAX_RESPONSE_BYTES: Long = 2L * 1024 * 1024

@@ -68,7 +68,7 @@ class SsdpRecordSource @Inject constructor(private val http: LocalHttpClient) : 
         val protocol = SsdpTargets.protocolFor(response)
         if (protocol != null) send(DiscoveryRecord(response.host, protocol, DiscoverySource.SSDP))
         val location = response.location ?: return
-        if (!SsdpTargets.worthDescribing(response) || !described.add(location)) return
+        if (!SsdpTargets.worthDescribing(response) || described.size >= MAX_DESCRIBED || !described.add(location)) return
         launch {
             val result = http.get(location, DESCRIPTION_TIMEOUT_MS)?.takeIf { it.code == 200 } ?: return@launch
             val description = DeviceDescriptionParser.parse(result.body) ?: return@launch
@@ -92,5 +92,7 @@ class SsdpRecordSource @Inject constructor(private val http: LocalHttpClient) : 
         const val SEND_REPEATS = 2
         const val MAX_DATAGRAM = 4 * 1024
         const val DESCRIPTION_TIMEOUT_MS = 2_000
+        /** Bounds the description fetches per scan (a hostile LAN device could advertise endless LOCATIONs). */
+        const val MAX_DESCRIBED = 64
     }
 }

@@ -39,7 +39,7 @@ class UrlConnectionHttpClient @Inject constructor() : LocalHttpClient {
     private suspend fun exchange(url: String, timeoutMs: Int, configure: HttpURLConnection.() -> Unit): HttpResult? =
         withContext(Dispatchers.IO) {
             val connection = try {
-                URL(url).openConnection() as HttpURLConnection
+                URL(url).openConnection() as? HttpURLConnection ?: return@withContext null // e.g. file:, ftp:
             } catch (_: IOException) {
                 return@withContext null
             }

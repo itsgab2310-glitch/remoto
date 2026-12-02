@@ -28,8 +28,12 @@ import java.util.concurrent.atomic.AtomicInteger
 /** How requests prove they are authorized. */
 internal sealed interface BraviaAuth {
     data object None : BraviaAuth
-    data class PreSharedKey(val key: String) : BraviaAuth
-    data class Cookie(val value: String) : BraviaAuth
+    data class PreSharedKey(val key: String) : BraviaAuth {
+        override fun toString() = "PreSharedKey(***)" // never in logs or crash reports
+    }
+    data class Cookie(val value: String) : BraviaAuth {
+        override fun toString() = "Cookie(***)"
+    }
 }
 
 /** Outcome of a JSON-RPC call that reached the TV and was not rejected for authorization reasons. */
@@ -155,7 +159,7 @@ internal class BraviaApi(
     private suspend fun execute(request: Request): RawResponse = withContext(ioDispatcher) {
         try {
             client.newCall(request).execute().use { r ->
-                RawResponse(r.code, r.body?.string().orEmpty(), r.headers("Set-Cookie"))
+                RawResponse(r.code, r.body?.stringCapped().orEmpty(), r.headers("Set-Cookie"))
             }
         } catch (e: InterruptedIOException) {
             throw TvException(TvError.Timeout, "Sony TV did not answer in time", e)
@@ -223,3 +227,14 @@ internal fun JsonArray.objects(): List<JsonObject> {
         else -> emptyList()
     }
 }
+
+
+/** The body as text, failing with an [java.io.IOException] beyond [max] bytes (a hostile LAN device could stream forever). */
+internal fun okhttp3.ResponseBody.stringCapped(max: Long = MAX_RESPONSE_BYTES): String {
+    val source = source()
+    if (source.request(max + 1)) throw java.io.IOException("Response larger than $max bytes")
+    return source.buffer.readString(contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8)
+}
+
+/** Real answers are a few KB (a Roku app list maybe a hundred). */
+internal const val MAX_RESPONSE_BYTES: Long = 2L * 1024 * 1024

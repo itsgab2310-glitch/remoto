@@ -337,7 +337,7 @@ class SamsungController internal constructor(
                 if (!response.isSuccessful) {
                     throw TvException(TvError.Protocol("/api/v2/ answered HTTP ${response.code}"))
                 }
-                SamsungDeviceInfo.parse(response.body?.string().orEmpty())
+                SamsungDeviceInfo.parse(response.body?.stringCapped().orEmpty())
             }
         } catch (e: IOException) {
             throw TvException(e.toTvError(), "Cannot read ${device.host} device info", e)
@@ -593,3 +593,14 @@ class SamsungController internal constructor(
         private const val MAX_POLL_FAILURES = 3
     }
 }
+
+
+/** The body as text, failing with an [java.io.IOException] beyond [max] bytes (a hostile LAN device could stream forever). */
+internal fun okhttp3.ResponseBody.stringCapped(max: Long = MAX_RESPONSE_BYTES): String {
+    val source = source()
+    if (source.request(max + 1)) throw java.io.IOException("Response larger than $max bytes")
+    return source.buffer.readString(contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8)
+}
+
+/** Real answers are a few KB (a Roku app list maybe a hundred). */
+internal const val MAX_RESPONSE_BYTES: Long = 2L * 1024 * 1024
