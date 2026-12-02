@@ -10,6 +10,8 @@ enum class ThemeSkin {
     CLASSIC,
     /** Flat, minimal buttons. */
     MINIMAL,
+    /** Dark with saturated accent outlines and glows. */
+    NEON,
     ;
 
     companion object {
@@ -32,8 +34,15 @@ data class AppSettings(
     /** ARGB accent override; `null` uses the theme / dynamic color. */
     val accentColor: Long? = null,
     val onboardingDone: Boolean = false,
+    /** Persistent "mini remote" notification (opt-in; needs POST_NOTIFICATIONS on API 33+). */
+    val remoteNotification: Boolean = false,
+    /** The remote notification is public on the lock screen (else only its existence shows while locked). */
+    val notificationOnLockScreen: Boolean = true,
+    /** Scenes most recently run, newest first (≤ [MAX_RECENT_MACROS]); feeds the dynamic launcher shortcuts. */
+    val recentMacroIds: List<String> = emptyList(),
 ) {
     companion object {
+        const val MAX_RECENT_MACROS = 5
         const val DEFAULT_HAPTIC_INTENSITY = 60
         val HAPTIC_RANGE = 0..100
     }

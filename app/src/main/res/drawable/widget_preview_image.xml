@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget picker preview before Android 12 (a static sketch of the medium layout). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/widget_background" />
+    <item
+        android:bottom="12dp"
+        android:gravity="bottom|start"
+        android:left="12dp">
+        <shape android:shape="rectangle">
+            <size
+                android:width="44dp"
+                android:height="40dp" />
+            <solid android:color="@color/system_accent" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+    <item
+        android:bottom="12dp"
+        android:gravity="bottom|start"
+        android:left="62dp">
+        <shape android:shape="rectangle">
+            <size
+                android:width="44dp"
+                android:height="40dp" />
+            <solid android:color="@color/system_surface_button" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+    <item
+        android:bottom="12dp"
+        android:gravity="bottom|start"
+        android:left="112dp">
+        <shape android:shape="rectangle">
+            <size
+                android:width="44dp"
+                android:height="40dp" />
+            <solid android:color="@color/system_surface_button" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+    <item
+        android:bottom="12dp"
+        android:gravity="bottom|start"
+        android:left="162dp">
+        <shape android:shape="rectangle">
+            <size
+                android:width="44dp"
+                android:height="40dp" />
+            <solid android:color="@color/system_surface_button" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+    <item
+        android:gravity="top|start"
+        android:left="14dp"
+        android:top="14dp">
+        <shape android:shape="rectangle">
+            <size
+                android:width="90dp"
+                android:height="10dp" />
+            <solid android:color="@color/system_text_secondary" />
+            <corners android:radius="5dp" />
+        </shape>
+    </item>
+</layer-list>

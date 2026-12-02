@@ -73,6 +73,20 @@ class KeystoreCredentialStoreTest {
     }
 
     @Test
+    fun `removeScope wipes only that scope`() = runTest {
+        val store = store()
+        store.put("androidtv/tv-1", "fp", byteArrayOf(1))
+        store.put("androidtv/tv-1", "other", byteArrayOf(2))
+        store.put("androidtv/tv-10", "fp", byteArrayOf(3))
+        store.put("androidtv", "client_cert", byteArrayOf(4))
+        store.removeScope("androidtv/tv-1")
+        assertThat(store.get("androidtv/tv-1", "fp")).isNull()
+        assertThat(store.get("androidtv/tv-1", "other")).isNull()
+        assertThat(store.get("androidtv/tv-10", "fp")).isEqualTo(byteArrayOf(3))
+        assertThat(store.get("androidtv", "client_cert")).isEqualTo(byteArrayOf(4))
+    }
+
+    @Test
     fun `values are not stored in clear`() = runTest {
         store().put("bravia:tv-1", "psk", "0000-secret-psk".toByteArray())
         val raw = dataStore.data.first().asMap().values.single() as String

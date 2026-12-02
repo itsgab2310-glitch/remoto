@@ -155,4 +155,9 @@ class CompositeTvControllerTest {
         assertThat(networkPower.powerOnCalls).isEqualTo(1)
         assertThat(primary.powerOnCalls).isEqualTo(0)
     }
+
+    @Test
+    fun `controllers exposes primary first then secondaries`() = runTest {
+        assertThat(composite().controllers).containsExactly(primary, bravia).inOrder()
+    }
 }

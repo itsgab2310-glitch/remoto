@@ -13,7 +13,11 @@ import app.remoto.core.data.credentials.AndroidKeystoreKeyProvider
 import app.remoto.core.data.credentials.CredentialCipher
 import app.remoto.core.data.credentials.KeystoreCredentialStore
 import app.remoto.core.data.db.RemotoDatabase
+import app.remoto.core.data.db.ALL_MIGRATIONS
+import app.remoto.core.data.db.MacroDao
 import app.remoto.core.data.db.TvDeviceDao
+import app.remoto.core.data.macro.MacroRepository
+import app.remoto.core.data.macro.RoomMacroRepository
 import app.remoto.core.model.CredentialStore
 import dagger.Binds
 import dagger.Module
@@ -40,10 +44,15 @@ object DataProvidesModule {
     @Provides
     @Singleton
     fun database(@ApplicationContext context: Context): RemotoDatabase =
-        Room.databaseBuilder(context, RemotoDatabase::class.java, RemotoDatabase.NAME).build()
+        Room.databaseBuilder(context, RemotoDatabase::class.java, RemotoDatabase.NAME)
+            .addMigrations(*ALL_MIGRATIONS)
+            .build()
 
     @Provides
     fun tvDeviceDao(db: RemotoDatabase): TvDeviceDao = db.tvDeviceDao()
+
+    @Provides
+    fun macroDao(db: RemotoDatabase): MacroDao = db.macroDao()
 
     @Provides
     @Singleton
@@ -68,6 +77,10 @@ abstract class DataBindsModule {
     @Binds
     @Singleton
     abstract fun tvRepository(impl: RoomTvRepository): TvRepository
+
+    @Binds
+    @Singleton
+    abstract fun macroRepository(impl: RoomMacroRepository): MacroRepository
 
     @Binds
     abstract fun credentialStore(impl: KeystoreCredentialStore): CredentialStore

@@ -117,4 +117,35 @@ class SsdpParsingTest {
         val xxe = """<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x SYSTEM "file:///etc/passwd">]><root><device><friendlyName>&x;</friendlyName></device></root>"""
         assertThat(DeviceDescriptionParser.parse(xxe)?.friendlyName.orEmpty()).doesNotContain("root:")
     }
+
+    @Test
+    fun `DTD in a device description is refused`() {
+        val bomb = """<?xml version="1.0"?><!DOCTYPE r [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;&a;&a;">]>""" +
+            "<root><device><friendlyName>&b;</friendlyName></device></root>"
+        assertThat(DeviceDescriptionParser.parse(bomb)).isNull()
+    }
+
+    @Test
+    fun `LOCATION outside the LAN or with another scheme is ignored and the sender is used`() {
+        val hostile = listOf(
+            "http://203.0.113.5:8060/",
+            "http://evil.example.com/desc.xml",
+            "http://127.0.0.1:8080/",
+            "http://localhost/",
+            "file:///data/data/app.remoto/",
+            "ftp://192.168.1.5/",
+            "http://[::1]/",
+            "http://[2001:db8::1]/",
+        )
+        hostile.forEach { location ->
+            val response = SsdpResponseParser.parse("HTTP/1.1 200 OK\r\nLOCATION: $location\r\nST: roku:ecp\r\n", "192.168.1.9")!!
+            assertThat(response.location).isNull()
+            assertThat(response.host).isEqualTo("192.168.1.9")
+        }
+        val lan = listOf("http://172.20.1.2:8060/", "http://169.254.3.4/", "https://[fe80::1]:52323/", "http://[fd12::3]/")
+        lan.forEach { location ->
+            assertThat(SsdpResponseParser.parse("HTTP/1.1 200 OK\r\nLOCATION: $location\r\nST: roku:ecp\r\n", "x")!!.location)
+                .isEqualTo(location)
+        }
+    }
 }

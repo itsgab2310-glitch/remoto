@@ -9,3 +9,6 @@ build/
 .cxx
 *.keystore
 *.jks
+/dist/
+/keystore.properties
+.kotlin/

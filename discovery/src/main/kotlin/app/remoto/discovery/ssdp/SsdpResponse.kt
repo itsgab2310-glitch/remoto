@@ -75,9 +75,11 @@ object SsdpResponseParser {
         val isAlive = status.startsWith("NOTIFY", ignoreCase = true) &&
             headers["NTS"].equals("ssdp:alive", ignoreCase = true)
         if (!isSearchResponse && !isAlive) return null
-        val location = headers["LOCATION"]?.takeIf { it.isNotEmpty() }
+        // Only an http(s) URL on a LAN address literal is used: a hostile responder must not be able to make the app
+        // fetch internet hosts, the phone's own loopback services or non-HTTP schemes, or trigger DNS lookups.
+        val location = headers["LOCATION"]?.takeIf { it.isNotEmpty() }?.takeIf { lanHostOf(it) != null }
         return SsdpResponse(
-            host = location?.let(::hostOf) ?: senderAddress,
+            host = location?.let(::lanHostOf) ?: senderAddress,
             location = location,
             st = headers["ST"] ?: headers["NT"],
             usn = headers["USN"],
@@ -85,5 +87,35 @@ object SsdpResponseParser {
         )
     }
 
-    private fun hostOf(url: String): String? = runCatching { URI(url).host }.getOrNull()?.takeIf { it.isNotEmpty() }
+    /** Host of [url] when it is an `http`/`https` URL whose host is a private or link-local IP literal; else `null`. */
+    private fun lanHostOf(url: String): String? {
+        val uri = runCatching { URI(url) }.getOrNull() ?: return null
+        val scheme = uri.scheme?.lowercase()
+        if (scheme != "http" && scheme != "https") return null
+        val host = uri.host?.takeIf { it.isNotEmpty() } ?: return null
+        return host.takeIf { isLanAddressLiteral(it) }
+    }
+
+    /**
+     * True for IPv4 literals in 10/8, 172.16/12, 192.168/16, 169.254/16 (link-local), and IPv6 ULA (fc00::/7) or
+     * link-local (fe80::/10) literals. Never resolves names.
+     */
+    internal fun isLanAddressLiteral(host: String): Boolean {
+        val ipv4 = IPV4.matchEntire(host)
+        if (ipv4 != null) {
+            val o = ipv4.groupValues.drop(1).map { it.toInt() }
+            if (o.any { it > 255 }) return false
+            return o[0] == 10 ||
+                (o[0] == 172 && o[1] in 16..31) ||
+                (o[0] == 192 && o[1] == 168) ||
+                (o[0] == 169 && o[1] == 254)
+        }
+        val v6 = host.removePrefix("[").removeSuffix("]").lowercase()
+        if (!v6.contains(':') || !IPV6_CHARS.matches(v6)) return false
+        val first = v6.substringBefore(':').ifEmpty { return false }.toIntOrNull(16) ?: return false
+        return (first and 0xFE00) == 0xFC00 || (first and 0xFFC0) == 0xFE80
+    }
+
+    private val IPV4 = Regex("""(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})""")
+    private val IPV6_CHARS = Regex("[0-9a-z:.%]+")
 }

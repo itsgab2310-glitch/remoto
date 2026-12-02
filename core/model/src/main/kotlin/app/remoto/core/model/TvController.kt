@@ -61,4 +61,12 @@ interface CredentialStore {
     suspend fun get(scope: String, key: String): ByteArray?
     suspend fun put(scope: String, key: String, value: ByteArray)
     suspend fun remove(scope: String, key: String)
+
+    /**
+     * Removes every key stored under [scope] (e.g. a TV's secrets when the user forgets it).
+     * The default throws [UnsupportedOperationException]: stores that can enumerate their keys override it.
+     */
+    suspend fun removeScope(scope: String) {
+        throw UnsupportedOperationException("removeScope is not supported by ${this::class.simpleName}")
+    }
 }

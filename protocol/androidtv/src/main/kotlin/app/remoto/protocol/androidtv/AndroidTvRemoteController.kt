@@ -192,8 +192,10 @@ class AndroidTvRemoteController internal constructor(
         throw TvException(error, message, cause)
     }
 
+    // First use generates an RSA key pair and a BouncyCastle certificate (hundreds of ms): never on the caller's
+    // (possibly main) dispatcher.
     private suspend fun loadIdentity(): ClientIdentity = try {
-        identityStore.getOrCreate()
+        withContext(ioDispatcher) { identityStore.getOrCreate() }
     } catch (e: TvException) {
         throw e
     } catch (e: Exception) {

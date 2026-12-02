@@ -36,6 +36,9 @@ class SettingsRepository @Inject constructor(
     val themeSkin: Flow<ThemeSkin> = field { it.themeSkin }
     val accentColor: Flow<Long?> = field { it.accentColor }
     val onboardingDone: Flow<Boolean> = field { it.onboardingDone }
+    val remoteNotification: Flow<Boolean> = field { it.remoteNotification }
+    val notificationOnLockScreen: Flow<Boolean> = field { it.notificationOnLockScreen }
+    val recentMacroIds: Flow<List<String>> = field { it.recentMacroIds }
 
     /** `null` clears the selection. */
     suspend fun setSelectedDeviceId(id: String?) = set(Keys.SELECTED_DEVICE, id)
@@ -52,6 +55,25 @@ class SettingsRepository @Inject constructor(
     /** `null` resets to the theme's default accent. */
     suspend fun setAccentColor(argb: Long?) = set(Keys.ACCENT, argb)
     suspend fun setOnboardingDone(done: Boolean) = set(Keys.ONBOARDING_DONE, done)
+    suspend fun setRemoteNotification(enabled: Boolean) = set(Keys.REMOTE_NOTIFICATION, enabled)
+    suspend fun setNotificationOnLockScreen(enabled: Boolean) = set(Keys.NOTIFICATION_LOCK_SCREEN, enabled)
+
+    /** Moves [macroId] to the front of [AppSettings.recentMacroIds] (deduplicated, capped). */
+    suspend fun noteMacroRun(macroId: String) {
+        dataStore.edit { prefs ->
+            val current = decodeIds(prefs[Keys.RECENT_MACROS])
+            prefs[Keys.RECENT_MACROS] = encodeIds(listOf(macroId) + current.filterNot { it == macroId })
+        }
+    }
+
+    /** Drops ids not in [existing] from the recent scenes (e.g. after deleting a scene). */
+    suspend fun retainRecentMacros(existing: Set<String>) {
+        dataStore.edit { prefs ->
+            val current = decodeIds(prefs[Keys.RECENT_MACROS])
+            val kept = current.filter { it in existing }
+            if (kept != current) prefs[Keys.RECENT_MACROS] = encodeIds(kept)
+        }
+    }
 
     private fun <T> field(selector: (AppSettings) -> T): Flow<T> = settings.map(selector).distinctUntilChanged()
 
@@ -68,7 +90,18 @@ class SettingsRepository @Inject constructor(
         themeSkin = ThemeSkin.fromName(this[Keys.THEME_SKIN]),
         accentColor = this[Keys.ACCENT],
         onboardingDone = this[Keys.ONBOARDING_DONE] ?: false,
+        remoteNotification = this[Keys.REMOTE_NOTIFICATION] ?: false,
+        notificationOnLockScreen = this[Keys.NOTIFICATION_LOCK_SCREEN] ?: true,
+        recentMacroIds = decodeIds(this[Keys.RECENT_MACROS]),
     )
+
+    // Ids are app-generated UUIDs (no commas); anything else is dropped on read.
+    private fun decodeIds(raw: String?): List<String> =
+        raw?.split(',')?.filter { it.isNotBlank() && it.length <= MAX_ID_LENGTH }?.distinct()?.take(AppSettings.MAX_RECENT_MACROS)
+            ?: emptyList()
+
+    private fun encodeIds(ids: List<String>): String =
+        ids.filter { it.isNotBlank() && ',' !in it && it.length <= MAX_ID_LENGTH }.distinct().take(AppSettings.MAX_RECENT_MACROS).joinToString(",")
 
     private object Keys {
         val SELECTED_DEVICE = stringPreferencesKey("selected_device_id")
@@ -79,5 +112,12 @@ class SettingsRepository @Inject constructor(
         val THEME_SKIN = stringPreferencesKey("theme_skin")
         val ACCENT = longPreferencesKey("accent_color")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val REMOTE_NOTIFICATION = booleanPreferencesKey("remote_notification")
+        val NOTIFICATION_LOCK_SCREEN = booleanPreferencesKey("notification_lock_screen")
+        val RECENT_MACROS = stringPreferencesKey("recent_macro_ids")
+    }
+
+    private companion object {
+        const val MAX_ID_LENGTH = 64
     }
 }

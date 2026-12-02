@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A glowing periwinkle TV, kept inside the 66dp safe zone of the 108dp canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Soft glow behind the screen -->
+    <path android:pathData="M54,51m-30,0a30,24 0,1 1,60 0a30,24 0,1 1,-60 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="51"
+                android:gradientRadius="30"
+                android:startColor="#558FA2FF"
+                android:endColor="#008FA2FF" />
+        </aapt:attr>
+    </path>
+    <!-- Stand -->
+    <path
+        android:fillColor="#FF3A4158"
+        android:pathData="M50,69h8v5h-8z" />
+    <path
+        android:fillColor="#FF4A5270"
+        android:pathData="M43.5,73.5h21a1.75,1.75 0,0 1,1.75 1.75v0a1.75,1.75 0,0 1,-1.75 1.75h-21a1.75,1.75 0,0 1,-1.75 -1.75v0a1.75,1.75 0,0 1,1.75 -1.75z" />
+    <!-- Bezel -->
+    <path
+        android:fillColor="#FF262B3B"
+        android:strokeColor="#33FFFFFF"
+        android:strokeWidth="0.8"
+        android:pathData="M34,32h40a7,7 0,0 1,7 7v24a7,7 0,0 1,-7 7h-40a7,7 0,0 1,-7 -7v-24a7,7 0,0 1,7 -7z" />
+    <!-- Glowing screen -->
+    <path android:pathData="M35,36h38a4,4 0,0 1,4 4v22a4,4 0,0 1,-4 4h-38a4,4 0,0 1,-4 -4v-22a4,4 0,0 1,4 -4z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="31"
+                android:startY="36"
+                android:endX="77"
+                android:endY="66"
+                android:startColor="#FFB8C4FF"
+                android:centerColor="#FF8FA2FF"
+                android:endColor="#FF6476E8" />
+        </aapt:attr>
+    </path>
+    <!-- Glass highlight -->
+    <path
+        android:fillColor="#40FFFFFF"
+        android:pathData="M35,36h20l-13,30h-7a4,4 0,0 1,-4 -4v-22a4,4 0,0 1,4 -4z" />
+</vector>

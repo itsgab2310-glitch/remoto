@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="remoto_bg">#FF0D0F14</color>
+    <!-- System surfaces (widget, notification remote, shortcut icons). -->
+    <color name="system_surface_bg">#FF1A1E2B</color>
+    <color name="system_surface_button">#FF262B3B</color>
+    <color name="system_accent">#FF8FA2FF</color>
+    <color name="system_text_primary">#FFF2F4FA</color>
+    <color name="system_text_secondary">#FFA3AAC0</color>
+</resources>
