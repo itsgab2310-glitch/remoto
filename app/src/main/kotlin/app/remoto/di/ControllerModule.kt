@@ -5,6 +5,9 @@ import app.remoto.core.model.TvControllerFactory
 import app.remoto.core.model.TvProtocol
 import app.remoto.protocol.androidtv.AndroidTvRemoteControllerFactory
 import app.remoto.protocol.bravia.BraviaControllerFactory
+import app.remoto.protocol.lg.LgWebOsControllerFactory
+import app.remoto.protocol.roku.RokuControllerFactory
+import app.remoto.protocol.samsung.SamsungControllerFactory
 import app.remoto.protocol.firetv.FireTvControllerFactory
 import dagger.Binds
 import dagger.MapKey
@@ -44,6 +47,21 @@ abstract class ControllerModule {
     @IntoMap
     @TvProtocolKey(TvProtocol.FIRE_TV)
     abstract fun fireTv(factory: FireTvControllerFactory): TvControllerFactory
+
+    @Binds
+    @IntoMap
+    @TvProtocolKey(TvProtocol.SAMSUNG_TIZEN)
+    abstract fun samsung(factory: SamsungControllerFactory): TvControllerFactory
+
+    @Binds
+    @IntoMap
+    @TvProtocolKey(TvProtocol.LG_WEBOS)
+    abstract fun lg(factory: LgWebOsControllerFactory): TvControllerFactory
+
+    @Binds
+    @IntoMap
+    @TvProtocolKey(TvProtocol.ROKU_ECP)
+    abstract fun roku(factory: RokuControllerFactory): TvControllerFactory
 
     companion object {
         @Provides

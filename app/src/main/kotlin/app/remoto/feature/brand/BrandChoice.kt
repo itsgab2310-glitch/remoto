@@ -5,7 +5,7 @@ import app.remoto.core.model.TvBrand
 import app.remoto.core.model.TvProtocol
 
 /** Which one-time setup checklist a brand needs before scanning. */
-enum class SetupKind { SONY, GOOGLE_TV, FIRE_TV, GENERIC }
+enum class SetupKind { SONY, GOOGLE_TV, FIRE_TV, SAMSUNG, LG, ROKU, GENERIC }
 
 /**
  * A tile of the "Che TV hai?" picker.
@@ -22,15 +22,15 @@ enum class BrandChoice(
     val available: Boolean = true,
 ) {
     SONY(setOf(TvProtocol.ANDROID_TV_REMOTE_V2, TvProtocol.SONY_BRAVIA), setOf(TvBrand.SONY), SetupKind.SONY),
+    SAMSUNG(setOf(TvProtocol.SAMSUNG_TIZEN), setOf(TvBrand.SAMSUNG), SetupKind.SAMSUNG),
+    LG(setOf(TvProtocol.LG_WEBOS), setOf(TvBrand.LG), SetupKind.LG),
     GOOGLE(setOf(TvProtocol.ANDROID_TV_REMOTE_V2), setOf(TvBrand.GOOGLE), SetupKind.GOOGLE_TV),
     FIRE_TV(setOf(TvProtocol.FIRE_TV), setOf(TvBrand.AMAZON), SetupKind.FIRE_TV),
+    ROKU(setOf(TvProtocol.ROKU_ECP), setOf(TvBrand.ROKU), SetupKind.ROKU),
     PHILIPS(setOf(TvProtocol.ANDROID_TV_REMOTE_V2), setOf(TvBrand.PHILIPS), SetupKind.GOOGLE_TV),
     TCL(setOf(TvProtocol.ANDROID_TV_REMOTE_V2), setOf(TvBrand.TCL), SetupKind.GOOGLE_TV),
     HISENSE(setOf(TvProtocol.ANDROID_TV_REMOTE_V2), setOf(TvBrand.HISENSE), SetupKind.GOOGLE_TV),
     XIAOMI(setOf(TvProtocol.ANDROID_TV_REMOTE_V2), setOf(TvBrand.XIAOMI), SetupKind.GOOGLE_TV),
-    SAMSUNG(setOf(TvProtocol.SAMSUNG_TIZEN), setOf(TvBrand.SAMSUNG), SetupKind.GENERIC, available = false),
-    LG(setOf(TvProtocol.LG_WEBOS), setOf(TvBrand.LG), SetupKind.GENERIC, available = false),
-    ROKU(setOf(TvProtocol.ROKU_ECP), setOf(TvBrand.ROKU), SetupKind.GENERIC, available = false),
     OTHER(emptySet(), emptySet(), SetupKind.GENERIC),
     ;
 

@@ -19,9 +19,28 @@ data object AddManual : AppRoute
 @Serializable
 data class Pairing(val deviceId: String) : AppRoute
 
-/** The remote control for the saved TV [deviceId]. */
+/**
+ * The remote control for the saved TV [deviceId]. [autoSwitched] is `true` when the home-TV auto-detect opened it
+ * (the screen then says "Collegato a …" once).
+ */
 @Serializable
-data class Remote(val deviceId: String) : AppRoute
+data class Remote(val deviceId: String, val autoSwitched: Boolean = false) : AppRoute
+
+/** First-launch introduction (3 pages), before the brand picker. */
+@Serializable
+data object Onboarding : AppRoute
+
+/** Saved scenes (macros). */
+@Serializable
+data object Macros : AppRoute
+
+/** Scene editor: edits [macroId], or creates a new scene when `null`. */
+@Serializable
+data class MacroEditor(val macroId: String? = null) : AppRoute
+
+/** Backup, restore and scene export. */
+@Serializable
+data object Backup : AppRoute
 
 @Serializable
 data object Settings : AppRoute
@@ -53,9 +72,9 @@ internal const val ARG_DEVICE_ID = "deviceId"
 
 /**
  * Where the app opens: the remote of the selected TV if it is still saved, else of the most recently used
- * TV, else (first launch, nothing saved) the "Che TV hai?" brand picker.
+ * TV, else (nothing saved) the onboarding on first launch or the "Che TV hai?" brand picker afterwards.
  */
-fun startDestination(selectedDeviceId: String?, saved: List<TvDevice>): AppRoute {
+fun startDestination(selectedDeviceId: String?, saved: List<TvDevice>, onboardingDone: Boolean = true): AppRoute {
     val target = saved.firstOrNull { it.id == selectedDeviceId } ?: saved.firstOrNull()
-    return target?.let { Remote(it.id) } ?: BrandPicker
+    return target?.let { Remote(it.id) } ?: if (onboardingDone) BrandPicker else Onboarding
 }

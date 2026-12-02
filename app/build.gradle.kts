@@ -17,8 +17,8 @@ android {
         applicationId = "app.remoto"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -82,6 +82,9 @@ dependencies {
     implementation(project(":protocol:androidtv"))
     implementation(project(":protocol:bravia"))
     implementation(project(":protocol:firetv"))
+    implementation(project(":protocol:samsung"))
+    implementation(project(":protocol:lg"))
+    implementation(project(":protocol:roku"))
 
     implementation(libs.androidx.core.ktx)
     implementation("androidx.core:core-splashscreen:1.2.0")
@@ -101,6 +104,8 @@ dependencies {
 
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    // Sleep timer: turns the TV off even when the app is closed.
+    implementation("androidx.work:work-runtime-ktx:2.10.5")
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
@@ -116,4 +121,5 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.work:work-testing:2.10.5")
 }

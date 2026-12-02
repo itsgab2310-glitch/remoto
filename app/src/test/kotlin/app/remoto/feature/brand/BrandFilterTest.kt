@@ -32,11 +32,11 @@ class BrandFilterTest {
     }
 
     @Test
-    fun `samsung lg and roku are coming soon, the rest is available`() {
-        assertThat(BrandChoice.comingSoon).containsExactly(BrandChoice.SAMSUNG, BrandChoice.LG, BrandChoice.ROKU).inOrder()
+    fun `every brand is available, none is coming soon`() {
+        assertThat(BrandChoice.comingSoon).isEmpty()
         assertThat(BrandChoice.supported).containsExactly(
-            BrandChoice.SONY, BrandChoice.GOOGLE, BrandChoice.FIRE_TV,
-            BrandChoice.PHILIPS, BrandChoice.TCL, BrandChoice.HISENSE, BrandChoice.XIAOMI,
+            BrandChoice.SONY, BrandChoice.SAMSUNG, BrandChoice.LG, BrandChoice.GOOGLE, BrandChoice.FIRE_TV,
+            BrandChoice.ROKU, BrandChoice.PHILIPS, BrandChoice.TCL, BrandChoice.HISENSE, BrandChoice.XIAOMI,
         ).inOrder()
         assertThat(BrandChoice.OTHER.available).isTrue()
     }

@@ -36,6 +36,26 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import app.remoto.feature.favorites.FavoritesActions
+import app.remoto.feature.favorites.FavoritesPanel
+import app.remoto.feature.macros.MacroIcon
+import app.remoto.feature.macros.MacroRunState
+import app.remoto.feature.macros.ProgressRing
+import app.remoto.feature.macros.RunStatus
+import app.remoto.feature.sleep.SleepTimerChip
+import app.remoto.feature.sleep.SleepTimerSheet
+import app.remoto.feature.voice.VoiceFeedback
+import app.remoto.feature.voice.VoiceOverlay
+import app.remoto.feature.voice.rememberVoiceSession
+import app.remoto.ui.components.GlassIconButton
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
@@ -110,7 +130,24 @@ enum class RemoteTab(val labelRes: Int, val icon: ImageVector) {
     KEYS(R.string.remote_tab_keys, Icons.Rounded.Apps),
     TOUCHPAD(R.string.remote_tab_touchpad, Icons.Rounded.TouchApp),
     KEYBOARD(R.string.remote_tab_keyboard, Icons.Rounded.Keyboard),
+    FAVORITES(R.string.remote_tab_favorites, Icons.Rounded.Star),
 }
+
+/**
+ * Phase 6 callbacks of the remote: scenes, favorites, sleep timer and voice. Defaults are no-ops so previews and tests
+ * can omit them.
+ */
+data class RemoteExtras(
+    val onRunMacro: (String) -> Unit = {},
+    val onStopMacro: () -> Unit = {},
+    val onOpenScenes: () -> Unit = {},
+    val onCreateScene: () -> Unit = {},
+    val favorites: FavoritesActions = FavoritesActions(),
+    val onStartSleepTimer: (minutes: Int, fade: Boolean) -> Unit = { _, _ -> },
+    val onCancelSleepTimer: () -> Unit = {},
+    /** Acts on a recognized phrase; returns what happened (shown in the voice sheet). */
+    val onVoiceResult: (String) -> VoiceFeedback? = { null },
+)
 
 /**
  * Capabilities used to lay out the remote. Until the TV reports its own (no controller yet, e.g. offline), the
@@ -121,6 +158,7 @@ internal fun RemoteUiState.layoutCapabilities(): Set<TvCapability> = capabilitie
 /**
  * Remote control screen (stateless). [onKey] sends a key press (also for each repeat of a held key).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RemoteScreen(
     state: RemoteUiState,
@@ -134,13 +172,17 @@ fun RemoteScreen(
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     initialTab: RemoteTab = RemoteTab.KEYS,
+    extras: RemoteExtras = RemoteExtras(),
 ) {
     val caps = state.layoutCapabilities()
     val tabs = buildList {
         add(RemoteTab.KEYS)
         if (TvCapability.KEYS in caps) add(RemoteTab.TOUCHPAD)
         if (TvCapability.TEXT_INPUT in caps) add(RemoteTab.KEYBOARD)
+        add(RemoteTab.FAVORITES)
     }
+    var sleepSheet by rememberSaveable { mutableStateOf(false) }
+    val voice = rememberVoiceSession(extras.onVoiceResult)
     var tab by rememberSaveable { mutableStateOf(initialTab) }
     if (tab !in tabs) tab = RemoteTab.KEYS
     // The staggered entrance plays once, when the screen first appears; later tab switches just crossfade.
@@ -170,6 +212,15 @@ fun RemoteScreen(
                     EntranceItem(0, play = playEntrance) {
                         RemoteHeader(state, onPower, onOpenDevices)
                     }
+                    EntranceItem(1, play = playEntrance) {
+                        QuickActionsRow(
+                            state = state,
+                            onVoice = voice::start,
+                            onSleep = { sleepSheet = true },
+                            onCancelSleep = extras.onCancelSleepTimer,
+                            onScenes = extras.onOpenScenes,
+                        )
+                    }
                     AnimatedVisibility(
                         visible = state.error != null && state.connectionUi != ConnectionUi.CONNECTING,
                         enter = fadeIn() + expandVertically(),
@@ -189,15 +240,16 @@ fun RemoteScreen(
                         label = "tab",
                     ) { current ->
                         when (current) {
-                            RemoteTab.KEYS -> KeysTab(state, caps, dpadSize, onKeyPress, onLaunchApp, playEntrance)
+                            RemoteTab.KEYS -> KeysTab(state, caps, dpadSize, onKeyPress, onLaunchApp, playEntrance, extras)
                             RemoteTab.TOUCHPAD -> TouchpadPanel(onKey, Modifier.height(touchpadHeight))
                             RemoteTab.KEYBOARD -> KeyboardPanel(onSendText, onKey)
+                            RemoteTab.FAVORITES -> FavoritesPanel(state.favorites, extras.favorites)
                         }
                     }
                     Spacer(Modifier.height(4.dp))
                 }
                 if (tabs.size > 1) {
-                    EntranceItem(7, play = playEntrance, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    EntranceItem(8, play = playEntrance, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
                         SegmentedBar(
                             options = tabs,
                             selected = tab,
@@ -211,6 +263,115 @@ fun RemoteScreen(
             }
         }
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 84.dp))
+        VoiceOverlay(voice)
+    }
+    if (sleepSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { sleepSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            SleepTimerSheet(
+                deviceName = state.device?.name ?: stringResource(R.string.remote_your_tv),
+                timer = state.sleepTimer,
+                fadePreference = state.sleepFadePreference,
+                onStart = { minutes, fade ->
+                    extras.onStartSleepTimer(minutes, fade)
+                    sleepSheet = false
+                },
+                onCancel = {
+                    extras.onCancelSleepTimer()
+                    sleepSheet = false
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Mic, sleep timer and scenes shortcuts under the header. Mirrored in left-handed mode so the mic stays under the
+ * thumb on the power-button side.
+ */
+@Composable
+private fun QuickActionsRow(
+    state: RemoteUiState,
+    onVoice: () -> Unit,
+    onSleep: () -> Unit,
+    onCancelSleep: () -> Unit,
+    onScenes: () -> Unit,
+) {
+    val colors = Remoto.colors
+    val mic: @Composable () -> Unit = {
+        GlassIconButton(
+            Icons.Rounded.Mic,
+            stringResource(R.string.voice_mic),
+            onClick = onVoice,
+            tone = ButtonTone.AccentTint,
+            size = 48.dp,
+        )
+    }
+    val scenes: @Composable () -> Unit = {
+        GlassButton(onClick = onScenes, modifier = Modifier.heightIn(min = 48.dp), shape = RemotoShapes.Pill) {
+            PillLabel(stringResource(R.string.remote_scenes), Icons.Rounded.AutoAwesome, colors.textPrimary)
+        }
+    }
+    val timer: @Composable () -> Unit = { SleepTimerChip(state.sleepTimer, onSleep, onCancelSleep) }
+    val items = if (state.leftHandedMode) listOf(mic, timer, scenes) else listOf(scenes, timer, mic)
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, if (state.leftHandedMode) Alignment.Start else Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEach { it() }
+    }
+}
+
+/** Saved scenes as chips (tap = run, tap again while running = stop), plus "all scenes" / "create". */
+@Composable
+private fun ScenesRow(state: RemoteUiState, extras: RemoteExtras) {
+    val colors = Remoto.colors
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(R.string.remote_scenes),
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.textSecondary,
+            modifier = Modifier.padding(start = 4.dp).semantics { heading() },
+        )
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.macros.forEach { macro ->
+                val run = state.macroRun.takeIf { it.activeMacroId == macro.id }
+                val running = run as? MacroRunState.Running
+                val label = if (running != null) stringResource(R.string.macros_stop, macro.name) else stringResource(R.string.macros_run, macro.name)
+                GlassButton(
+                    onClick = { if (running != null) extras.onStopMacro() else extras.onRunMacro(macro.id) },
+                    modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = label },
+                    shape = RemotoShapes.Pill,
+                    tone = if (run != null) ButtonTone.AccentTint else ButtonTone.Glass,
+                ) {
+                    Row(
+                        Modifier.padding(start = 12.dp, end = 18.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (running != null) {
+                            ProgressRing(running.progress, 28.dp) { Icon(Icons.Rounded.Stop, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                        } else {
+                            Icon(MacroIcon.fromKey(macro.iconKey).vector, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                        }
+                        Text(macro.name, style = MaterialTheme.typography.labelLarge, color = colors.textPrimary, maxLines = 1)
+                    }
+                }
+            }
+            val (text, action) = if (state.macros.isEmpty()) {
+                stringResource(R.string.remote_scenes_create) to extras.onCreateScene
+            } else {
+                stringResource(R.string.remote_scenes_all) to extras.onOpenScenes
+            }
+            GlassButton(onClick = action, modifier = Modifier.heightIn(min = 48.dp), shape = RemotoShapes.Pill, tone = ButtonTone.Ghost) {
+                PillLabel(text, if (state.macros.isEmpty()) Icons.Rounded.Add else null, colors.textSecondary)
+            }
+        }
+        RunStatus(state.macroRun.takeIf { it !is MacroRunState.Idle }, Modifier.padding(start = 4.dp))
     }
 }
 
@@ -287,6 +448,7 @@ private fun KeysTab(
     onKey: (RemoteKey, Boolean) -> Unit,
     onLaunchApp: (KnownApp) -> Unit,
     playEntrance: Boolean,
+    extras: RemoteExtras,
 ) {
     val hasKeys = TvCapability.KEYS in caps
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -301,6 +463,7 @@ private fun KeysTab(
         if (TvCapability.APP_LAUNCH in caps) {
             EntranceItem(6, play = playEntrance) { AppsRow(onLaunchApp) }
         }
+        EntranceItem(7, play = playEntrance) { ScenesRow(state, extras) }
     }
 }
 

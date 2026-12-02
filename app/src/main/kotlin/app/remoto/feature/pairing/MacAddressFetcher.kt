@@ -6,6 +6,9 @@ import app.remoto.core.model.ConnectionState
 import app.remoto.core.model.TvController
 import app.remoto.core.model.TvException
 import app.remoto.protocol.bravia.BraviaController
+import app.remoto.protocol.lg.LgWebOsController
+import app.remoto.protocol.roku.RokuController
+import app.remoto.protocol.samsung.SamsungController
 import javax.inject.Inject
 
 /** Learns a TV's MAC address (for Wake-on-LAN) from a connected controller, when its protocol can tell. */
@@ -14,19 +17,29 @@ fun interface MacAddressFetcher {
     suspend fun fetch(controller: TvController): String?
 }
 
-/** Asks any connected [BraviaController] (directly or inside a [CompositeTvController]). */
+/**
+ * Asks any connected controller whose protocol reports a MAC (Sony Bravia, Samsung, LG, Roku),
+ * directly or inside a [CompositeTvController].
+ */
 class BraviaMacAddressFetcher @Inject constructor() : MacAddressFetcher {
     override suspend fun fetch(controller: TvController): String? {
         val candidates = (controller as? CompositeTvController)?.controllers ?: listOf(controller)
         return candidates
-            .filterIsInstance<BraviaController>()
             .filter { it.connectionState.value == ConnectionState.Connected }
-            .firstNotNullOfOrNull { bravia ->
+            .firstNotNullOfOrNull { tv ->
                 try {
-                    bravia.fetchMacAddress()?.let(WakeOnLan::normalizeMac)
+                    tv.reportedMacAddress()?.let(WakeOnLan::normalizeMac)
                 } catch (_: TvException) {
                     null
                 }
             }
     }
+}
+
+private suspend fun TvController.reportedMacAddress(): String? = when (this) {
+    is BraviaController -> fetchMacAddress()
+    is SamsungController -> fetchMacAddress()
+    is LgWebOsController -> fetchMacAddress()
+    is RokuController -> fetchMacAddress()
+    else -> null
 }

@@ -46,6 +46,21 @@ private fun SetupKind.content(): SetupContent? = when (this) {
         listOf(R.string.setup_google_1, R.string.setup_google_2),
         R.string.setup_google_note,
     )
+    SetupKind.SAMSUNG -> SetupContent(
+        R.string.setup_title_samsung,
+        listOf(R.string.setup_samsung_1, R.string.setup_samsung_2, R.string.setup_samsung_3),
+        R.string.setup_samsung_note,
+    )
+    SetupKind.LG -> SetupContent(
+        R.string.setup_title_lg,
+        listOf(R.string.setup_lg_1, R.string.setup_lg_2, R.string.setup_lg_3),
+        R.string.setup_lg_note,
+    )
+    SetupKind.ROKU -> SetupContent(
+        R.string.setup_title_roku,
+        listOf(R.string.setup_roku_1, R.string.setup_roku_2),
+        R.string.setup_roku_note,
+    )
     SetupKind.GENERIC -> SetupContent(R.string.setup_title_generic, listOf(R.string.manual_tip_on, R.string.manual_tip_wifi), null)
     SetupKind.FIRE_TV -> null // the shared Fire TV guide
 }

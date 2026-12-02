@@ -18,6 +18,7 @@ import app.remoto.testing.FakeNetworkMonitor
 import app.remoto.testing.FakeTvRepository
 import app.remoto.testing.MainDispatcherRule
 import app.remoto.testing.fakeSettings
+import app.remoto.testing.remoteViewModel
 import app.remoto.testing.sessionManager
 import app.remoto.testing.tvDevice
 import com.google.common.truth.Truth.assertThat
@@ -44,15 +45,7 @@ class RemoteViewModelTest {
 
     private fun TestScope.started(): RemoteViewModel {
         manager = sessionManager(factory, network = network, wolPackets = wolPackets)
-        val vm = RemoteViewModel(
-            SavedStateHandle(mapOf("deviceId" to "tv-1")),
-            repository,
-            manager,
-            network,
-            settings,
-            ConnectionKeepAlive(manager, backgroundScope),
-            router,
-        )
+        val vm = remoteViewModel(manager, repository, network, settings, router)
         vm.onStart()
         runCurrent()
         return vm
@@ -104,10 +97,7 @@ class RemoteViewModelTest {
         factory.created.clear()
         val failing = FakeFactory(TvProtocol.ANDROID_TV_REMOTE_V2) { connectResults += TvError.Unreachable }
         manager = sessionManager(failing, network = network)
-        val vm = RemoteViewModel(
-            SavedStateHandle(mapOf("deviceId" to "tv-1")), repository, manager, network, settings,
-            ConnectionKeepAlive(manager, backgroundScope), router,
-        )
+        val vm = remoteViewModel(manager, repository, network, settings, router)
         vm.onStart()
         runCurrent()
         assertThat(vm.uiState.value.connectionUi).isEqualTo(ConnectionUi.CONNECTING)
@@ -190,10 +180,7 @@ class RemoteViewModelTest {
         factory.created.clear()
         val needsPairing = FakeFactory(TvProtocol.ANDROID_TV_REMOTE_V2) { connectResults += TvError.PairingRequired }
         manager = sessionManager(needsPairing, network = network)
-        val vm = RemoteViewModel(
-            SavedStateHandle(mapOf("deviceId" to "tv-1")), repository, manager, network, settings,
-            ConnectionKeepAlive(manager, backgroundScope), router,
-        )
+        val vm = remoteViewModel(manager, repository, network, settings, router)
         vm.events.test {
             vm.onStart()
             runCurrent()

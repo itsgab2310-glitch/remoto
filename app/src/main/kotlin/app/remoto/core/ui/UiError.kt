@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import app.remoto.R
 import app.remoto.core.model.TvError
 import app.remoto.protocol.firetv.FireTvController
+import app.remoto.protocol.roku.ECP_LIMITED
 
 /** Every failure the UI can show. ViewModels expose these; screens render [messageRes]. */
 enum class UiError(@param:StringRes @get:StringRes val messageRes: Int) {
@@ -22,8 +23,14 @@ enum class UiError(@param:StringRes @get:StringRes val messageRes: Int) {
     NO_NETWORK(R.string.error_no_network),
     /** Fire TV: "ADB debugging" is off (port closed). Offer the Fire TV setup guide. */
     ADB_DISABLED(R.string.error_adb_disabled),
+    /** Roku answers but refuses commands: "Control by mobile apps" is set to Limited/Disabled. */
+    ROKU_LIMITED(R.string.error_roku_limited),
     /** Accept-on-TV pairing: the user denied the prompt, or did not answer in time. */
     NOT_CONFIRMED_ON_TV(R.string.error_not_confirmed_on_tv),
+    /** A scene or the sleep timer has no TV to work on (none saved / selected). */
+    NO_TV(R.string.error_no_tv),
+    /** A scene asked by id or by voice does not exist (any more). */
+    MACRO_NOT_FOUND(R.string.error_macro_not_found),
     ;
 
     /** The Fire TV setup guide helps with this error. */
@@ -37,5 +44,9 @@ fun TvError.toUiError(): UiError = when (this) {
     TvError.PairingRequired -> UiError.PAIRING_REQUIRED
     TvError.PairingRejected -> UiError.PAIRING_REJECTED
     is TvError.Unsupported -> UiError.UNSUPPORTED
-    is TvError.Protocol -> if (detail == FireTvController.ERROR_ADB_DISABLED) UiError.ADB_DISABLED else UiError.PROTOCOL
+    is TvError.Protocol -> when (detail) {
+        FireTvController.ERROR_ADB_DISABLED -> UiError.ADB_DISABLED
+        ECP_LIMITED -> UiError.ROKU_LIMITED
+        else -> UiError.PROTOCOL
+    }
 }

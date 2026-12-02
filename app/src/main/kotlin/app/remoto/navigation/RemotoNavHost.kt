@@ -11,6 +11,21 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import app.remoto.R
+import app.remoto.feature.backup.BackupRoute
+import app.remoto.feature.favorites.FavoritesActions
+import app.remoto.feature.macros.MacroEditorActions
+import app.remoto.feature.macros.MacroEditorScreen
+import app.remoto.feature.macros.MacroEditorViewModel
+import app.remoto.feature.macros.MacroListActions
+import app.remoto.feature.macros.MacroListScreen
+import app.remoto.feature.macros.MacroListViewModel
+import app.remoto.feature.onboarding.OnboardingScreen
+import app.remoto.feature.onboarding.OnboardingViewModel
+import app.remoto.feature.remote.RemoteExtras
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalResources
@@ -135,7 +150,8 @@ fun RemotoNavHost(startRoute: AppRoute, navController: NavHostController = remem
                 onRetry = vm::retry,
             )
         }
-        composable<Remote> {
+        composable<Remote> { entry ->
+            val route = entry.toRoute<Remote>()
             val vm: RemoteViewModel = hiltViewModel()
             LifecycleStartEffect(vm) {
                 vm.onStart()
@@ -153,10 +169,20 @@ fun RemotoNavHost(startRoute: AppRoute, navController: NavHostController = remem
                             snackbar.currentSnackbarData?.dismiss()
                             snackbar.showSnackbar(resources.getString(event.error.messageRes))
                         }
+                        is RemoteEvent.SwitchTv -> navController.openRemote(event.deviceId, autoSwitched = true)
                     }
                 }
             }
             val state by vm.uiState.collectAsStateWithLifecycle()
+            // Auto-detect brought us here: say so once, subtly.
+            var announced by rememberSaveable { mutableStateOf(!route.autoSwitched) }
+            val name = state.device?.name
+            LaunchedEffect(name, announced) {
+                if (!announced && name != null) {
+                    announced = true
+                    snackbar.showSnackbar(resources.getString(R.string.remote_auto_switched, name))
+                }
+            }
             RemoteScreen(
                 state = state,
                 onKey = { vm.key(it) },
@@ -167,6 +193,76 @@ fun RemotoNavHost(startRoute: AppRoute, navController: NavHostController = remem
                 onRetry = vm::retry,
                 onOpenFireTvGuide = { navController.navigate(FireTvGuide) { launchSingleTop = true } },
                 snackbarHostState = snackbar,
+                extras = RemoteExtras(
+                    onRunMacro = vm::runMacro,
+                    onStopMacro = vm::cancelMacro,
+                    onOpenScenes = { navController.navigate(Macros) { launchSingleTop = true } },
+                    onCreateScene = { navController.navigate(MacroEditor()) { launchSingleTop = true } },
+                    favorites = FavoritesActions(
+                        onOpen = vm::openFavorite,
+                        onAdd = vm::addFavorite,
+                        onRemove = vm::removeFavorite,
+                        onMove = vm::moveFavorite,
+                    ),
+                    onStartSleepTimer = vm::startSleepTimer,
+                    onCancelSleepTimer = vm::cancelSleepTimer,
+                    onVoiceResult = vm::onVoiceResult,
+                ),
+            )
+        }
+        composable<Macros> {
+            val vm: MacroListViewModel = hiltViewModel()
+            val state by vm.uiState.collectAsStateWithLifecycle()
+            MacroListScreen(
+                state = state,
+                actions = MacroListActions(
+                    onBack = { navController.back() },
+                    onRun = vm::run,
+                    onStop = vm::stop,
+                    onEdit = { navController.navigate(MacroEditor(it)) { launchSingleTop = true } },
+                    onNew = { navController.navigate(MacroEditor()) { launchSingleTop = true } },
+                    onAddTemplate = vm::addTemplate,
+                    onDelete = vm::delete,
+                    onMove = vm::move,
+                ),
+            )
+        }
+        composable<MacroEditor> {
+            val vm: MacroEditorViewModel = hiltViewModel()
+            LaunchedEffect(vm) { vm.events.collect { navController.back() } }
+            val state by vm.uiState.collectAsStateWithLifecycle()
+            MacroEditorScreen(
+                state = state,
+                actions = MacroEditorActions(
+                    onBack = { navController.back() },
+                    onName = vm::setName,
+                    onIcon = vm::setIcon,
+                    onDevice = vm::setDevice,
+                    onAddStep = vm::addStep,
+                    onReplaceStep = vm::replaceStep,
+                    onRemoveStep = vm::removeStep,
+                    onMoveStep = vm::moveStep,
+                    onTry = vm::tryRun,
+                    onStop = vm::stop,
+                    onSave = vm::save,
+                    onDelete = vm::delete,
+                ),
+            )
+        }
+        composable<Backup> {
+            BackupRoute(onBack = { navController.back() })
+        }
+        composable<Onboarding> {
+            val vm: OnboardingViewModel = hiltViewModel()
+            OnboardingScreen(
+                onFinish = {
+                    vm.finish {
+                        navController.navigate(BrandPicker) {
+                            popUpTo<Onboarding> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                },
             )
         }
         composable<Settings> {
@@ -192,6 +288,8 @@ fun RemotoNavHost(startRoute: AppRoute, navController: NavHostController = remem
                     onSkin = vm::setThemeSkin,
                     onAccent = vm::setAccentColor,
                     onForgetAll = vm::forgetAllTvs,
+                    onOpenScenes = { navController.navigate(Macros) { launchSingleTop = true } },
+                    onOpenBackup = { navController.navigate(Backup) { launchSingleTop = true } },
                 ),
             )
         }
@@ -266,7 +364,7 @@ fun NavHostController.back() {
 }
 
 /** Shows the remote of [deviceId] as the new root of the back stack. */
-fun NavHostController.openRemote(deviceId: String) = navigate(Remote(deviceId)) {
+fun NavHostController.openRemote(deviceId: String, autoSwitched: Boolean = false) = navigate(Remote(deviceId, autoSwitched)) {
     popUpTo(graph.id) { inclusive = true }
     launchSingleTop = true
 }

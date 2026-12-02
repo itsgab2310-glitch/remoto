@@ -60,8 +60,10 @@ internal object TouchpadTuning {
     const val FLICK_DP_PER_S = 550f
     /** Two-finger vertical travel per volume step. */
     const val VOLUME_STEP_DP = 22f
-    /** Minimum time between two-finger volume steps. */
+    /** Minimum time between two-finger volume steps (scroll or pinch). */
     const val VOLUME_THROTTLE_MS = 220L
+    /** Change of the distance between two fingers per pinch volume step (spread = up, pinch = down). */
+    const val PINCH_STEP_DP = 40f
     /** A tap must stay under this travel and duration. */
     const val TAP_SLOP_DP = 10f
     const val TAP_MS = 300L
@@ -72,8 +74,39 @@ internal object TouchpadTuning {
 private data class TrailPoint(val position: Offset, val at: Long, val ripple: Boolean)
 
 /**
+ * Two-finger volume gestures: vertical scroll (up = louder) and pinch (spread = louder, pinch = quieter). Each move
+ * adds to whichever gesture dominates it; a step fires once its distance is reached, at most every [throttleMs].
+ */
+internal class TwoFingerVolume(
+    private val scrollStepPx: Float,
+    private val pinchStepPx: Float,
+    private val throttleMs: Long = TouchpadTuning.VOLUME_THROTTLE_MS,
+) {
+    private var scroll = 0f
+    private var pinch = 0f
+    private var lastFireAt: Long? = null
+
+    /** Feeds one move ([spanDelta]: change of finger distance, [dy]: mean vertical move); returns a key to send. */
+    fun onMove(spanDelta: Float, dy: Float, time: Long): RemoteKey? {
+        if (abs(spanDelta) > abs(dy)) pinch += spanDelta else scroll += dy
+        val last = lastFireAt
+        if (last != null && time - last < throttleMs) return null
+        val key = when {
+            abs(pinch) >= pinchStepPx -> if (pinch > 0) RemoteKey.VOLUME_UP else RemoteKey.VOLUME_DOWN
+            abs(scroll) >= scrollStepPx -> if (scroll < 0) RemoteKey.VOLUME_UP else RemoteKey.VOLUME_DOWN
+            else -> null
+        } ?: return null
+        pinch = 0f
+        scroll = 0f
+        lastFireAt = time
+        return key
+    }
+}
+
+/**
  * Glass touchpad: swipe = one D-pad key (holding the finger after a swipe repeats it at the D-pad cadence),
- * tap = OK, two-finger vertical scroll = volume (throttled). Draws a fading trail / ripple where touched.
+ * tap = OK, two-finger vertical scroll or pinch / spread = volume (throttled, see [TwoFingerVolume]). Draws a fading
+ * trail / ripple where touched.
  * TalkBack users get the five keys as custom actions.
  */
 @Composable
@@ -156,6 +189,7 @@ private suspend fun PointerInputScope.touchpadGestures(
     val flickMin = TouchpadTuning.FLICK_MIN_DP.dp.toPx()
     val flickSpeed = TouchpadTuning.FLICK_DP_PER_S.dp.toPx()
     val volumeStep = TouchpadTuning.VOLUME_STEP_DP.dp.toPx()
+    val pinchStep = TouchpadTuning.PINCH_STEP_DP.dp.toPx()
     val tapSlop = TouchpadTuning.TAP_SLOP_DP.dp.toPx()
     val repeat = RepeatProfile.DPAD
     awaitEachGesture {
@@ -166,8 +200,7 @@ private suspend fun PointerInputScope.touchpadGestures(
         var drag = Offset.Zero
         var travel = 0f
         var multiTouch = false
-        var volumeAccum = 0f
-        var lastVolumeAt = 0L
+        val twoFinger = TwoFingerVolume(volumeStep, pinchStep)
         var heldKey: RemoteKey? = null
         var lastFireAt = 0L
         var repeats = 0
@@ -183,13 +216,13 @@ private suspend fun PointerInputScope.touchpadGestures(
                 if (pressed.size >= 2) {
                     multiTouch = true
                     heldKey = null
+                    val (a, b) = pressed[0] to pressed[1]
+                    val span = (a.position - b.position).getDistance()
+                    val previousSpan = (a.previousPosition - b.previousPosition).getDistance()
                     val dy = pressed.map { it.positionChange().y }.average().toFloat()
-                    volumeAccum += dy
-                    if (abs(volumeAccum) >= volumeStep && time - lastVolumeAt >= TouchpadTuning.VOLUME_THROTTLE_MS) {
+                    twoFinger.onMove(span - previousSpan, dy, time)?.let { key ->
                         haptics.play(HapticPattern.TICK)
-                        onKey(if (volumeAccum < 0) RemoteKey.VOLUME_UP else RemoteKey.VOLUME_DOWN)
-                        volumeAccum = 0f
-                        lastVolumeAt = time
+                        onKey(key)
                     }
                     pressed.forEach { it.consume() }
                     continue

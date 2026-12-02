@@ -6,11 +6,17 @@ import androidx.lifecycle.viewModelScope
 import app.remoto.core.connection.NetworkMonitor
 import app.remoto.core.connection.TvSessionManager
 import app.remoto.core.data.TvRepository
+import app.remoto.core.data.favorites.FavoritesRepository
+import app.remoto.core.data.macro.MacroRepository
+import app.remoto.core.data.sleep.SleepTimerState
 import app.remoto.core.data.settings.AppSettings
 import app.remoto.core.data.settings.SettingsRepository
 import app.remoto.core.input.VolumeKeyRouter
 import app.remoto.core.input.VolumeKeyTarget
 import app.remoto.core.model.ConnectionState
+import app.remoto.core.model.Favorite
+import app.remoto.core.model.Macro
+import app.remoto.core.model.MacroStep
 import app.remoto.core.model.KeyAction
 import app.remoto.core.model.KnownApp
 import app.remoto.core.model.PowerState
@@ -22,6 +28,14 @@ import app.remoto.core.model.TvException
 import app.remoto.core.model.VolumeState
 import app.remoto.core.ui.UiError
 import app.remoto.core.ui.toUiError
+import app.remoto.feature.homedetect.HomeTvDetector
+import app.remoto.feature.macros.MacroRunState
+import app.remoto.feature.macros.MacroRunner
+import app.remoto.feature.macros.applyVolume
+import app.remoto.feature.sleep.SleepTimer
+import app.remoto.feature.voice.VoiceCommand
+import app.remoto.feature.voice.VoiceCommandParser
+import app.remoto.feature.voice.VoiceFeedback
 import app.remoto.navigation.ARG_DEVICE_ID
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,7 +45,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapLatest
@@ -64,6 +80,16 @@ data class RemoteUiState(
     val isOnLocalNetwork: Boolean = true,
     val leftHandedMode: Boolean = false,
     val oneHandedMode: Boolean = false,
+    /** Saved scenes, in the user's order (chips on the remote). */
+    val macros: List<Macro> = emptyList(),
+    /** The scene running now, or just finished / failed. */
+    val macroRun: MacroRunState = MacroRunState.Idle,
+    /** Favorites grid. */
+    val favorites: List<Favorite> = emptyList(),
+    /** Pending sleep timer (for any TV), `null` when none. */
+    val sleepTimer: SleepTimerState? = null,
+    /** Pre-filled "fade the volume" choice of the sleep timer sheet. */
+    val sleepFadePreference: Boolean = true,
 ) {
     val isConnected: Boolean get() = connection == ConnectionState.Connected
 
@@ -94,6 +120,12 @@ sealed interface RemoteEvent {
 
     /** The TV was deleted: navigate back to the device list. */
     data object DeviceRemoved : RemoteEvent
+
+    /**
+     * Auto-detect: this TV does not answer but [deviceId] (called [name]) does, on the current network. Navigate to
+     * its remote and say so with a subtle snackbar.
+     */
+    data class SwitchTv(val deviceId: String, val name: String) : RemoteEvent
 }
 
 /**
@@ -116,6 +148,11 @@ class RemoteViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val keepAlive: ConnectionKeepAlive,
     private val volumeKeyRouter: VolumeKeyRouter,
+    private val macroRepository: MacroRepository,
+    private val macroRunner: MacroRunner,
+    private val favoritesRepository: FavoritesRepository,
+    private val sleepTimer: SleepTimer,
+    private val homeTvDetector: HomeTvDetector,
 ) : ViewModel(), VolumeKeyTarget {
 
     /** The TV this remote controls. */
@@ -154,13 +191,21 @@ class RemoteViewModel @Inject constructor(
             }
         }
 
+    private val extras: Flow<Extras> = combine(
+        macroRepository.macros,
+        macroRunner.state,
+        favoritesRepository.favorites,
+        sleepTimer.state,
+        sleepTimer.fadePreference,
+    ) { macros, run, favorites, timer, fade -> Extras(macros, run, favorites, timer, fade) }
+
     val uiState: StateFlow<RemoteUiState> = combine(
         device,
         connectionWithHistory,
         controllerDetails,
-        networkMonitor.isOnLocalNetwork,
-        appSettings,
-    ) { device, (connection, wasConnected), details, onNetwork, prefs ->
+        combine(networkMonitor.isOnLocalNetwork, appSettings, ::Pair),
+        extras,
+    ) { device, (connection, wasConnected), details, (onNetwork, prefs), extras ->
         RemoteUiState(
             device = device,
             connection = connection,
@@ -171,6 +216,11 @@ class RemoteViewModel @Inject constructor(
             isOnLocalNetwork = onNetwork,
             leftHandedMode = prefs.leftHandedMode,
             oneHandedMode = prefs.oneHandedMode,
+            macros = extras.macros,
+            macroRun = extras.macroRun,
+            favorites = extras.favorites,
+            sleepTimer = extras.sleepTimer,
+            sleepFadePreference = extras.fadePreference,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RemoteUiState())
 
@@ -185,7 +235,14 @@ class RemoteViewModel @Inject constructor(
         viewModelScope.launch { settings.setSelectedDeviceId(deviceId) }
         viewModelScope.launch { for (command in commands) execute(command) }
         viewModelScope.launch {
-            connection.filter { it == ConnectionState.Connected }.collect { tvRepository.markConnected(deviceId) }
+            connection.filter { it == ConnectionState.Connected }.collect {
+                tvRepository.markConnected(deviceId)
+                runCatching { homeTvDetector.rememberNetwork(deviceId) }
+            }
+        }
+        viewModelScope.launch {
+            // Back on a network (maybe another one): look for the home TV again.
+            networkMonitor.isOnLocalNetwork.drop(1).filter { it }.collect { if (started) detectHomeTv() }
         }
         viewModelScope.launch {
             connection.filterIsInstance<ConnectionState.PairingRequired>().collect {
@@ -217,6 +274,7 @@ class RemoteViewModel @Inject constructor(
             val state = sessionManager.state.value
             if (state is ConnectionState.PairingRequired) _events.send(RemoteEvent.OpenPairing(deviceId))
         }
+        viewModelScope.launch { detectHomeTv() }
     }
 
     /** The screen is no longer visible: release the volume keys; the connection closes after a grace period. */
@@ -266,6 +324,116 @@ class RemoteViewModel @Inject constructor(
             sessionManager.connect()
             sessionManager.retryNow()
         }
+    }
+
+    /** Wakes the TV (Wake-on-LAN plus the protocol's power-on) and reconnects. */
+    fun powerOn() {
+        viewModelScope.launch {
+            try {
+                ensureSelected()
+                sessionManager.powerOn()
+            } catch (e: TvException) {
+                emitError(e.error.toUiError())
+            }
+        }
+    }
+
+    /** Turns the TV off: `POWER_OFF`, falling back to the `POWER` toggle. */
+    fun powerOff() = enqueue { controller ->
+        try {
+            controller.sendKey(RemoteKey.POWER_OFF)
+        } catch (_: TvException) {
+            controller.sendKey(RemoteKey.POWER)
+        }
+    }
+
+    /** Presses [keys] in order, [gapMs] apart (e.g. channel digits). */
+    fun keySequence(keys: List<RemoteKey>, gapMs: Long = SEQUENCE_GAP_MS) {
+        if (keys.isEmpty()) return
+        enqueue { controller ->
+            keys.forEachIndexed { i, key ->
+                if (i > 0) delay(gapMs)
+                controller.sendKey(key)
+            }
+        }
+    }
+
+    // ---- Scenes ------------------------------------------------------------------------------------------------
+
+    /** Runs the scene [id] (cancels a scene already running). */
+    fun runMacro(id: String) {
+        macroRunner.runById(id)
+    }
+
+    fun cancelMacro() = macroRunner.cancel()
+
+    // ---- Favorites ---------------------------------------------------------------------------------------------
+
+    /** Opens the app or tunes the channel of [favorite]. */
+    fun openFavorite(favorite: Favorite) = when (favorite) {
+        is Favorite.App -> launchApp(favorite.app)
+        is Favorite.Channel -> keySequence(favorite.keys())
+    }
+
+    fun addFavorite(favorite: Favorite) = launchIo { favoritesRepository.add(favorite) }
+
+    fun removeFavorite(id: String) = launchIo { favoritesRepository.remove(id) }
+
+    /** Moves the tile [id] by [offset] positions (negative = earlier). */
+    fun moveFavorite(id: String, offset: Int) = launchIo { favoritesRepository.move(id, offset) }
+
+    // ---- Sleep timer -------------------------------------------------------------------------------------------
+
+    /** Turns this TV off in [minutes]; with [fadeVolume] the volume goes down over the last two minutes. */
+    fun startSleepTimer(minutes: Int, fadeVolume: Boolean) = launchIo { sleepTimer.start(deviceId, minutes, fadeVolume) }
+
+    fun cancelSleepTimer() = launchIo { sleepTimer.cancel() }
+
+    // ---- Voice -------------------------------------------------------------------------------------------------
+
+    /**
+     * Acts on a recognized phrase and says what happened. Commands needing the connection report
+     * [VoiceFeedback.Failed] when the TV is not connected.
+     */
+    fun onVoiceResult(text: String): VoiceFeedback {
+        val macros = uiState.value.macros
+        val command = VoiceCommandParser.parse(text, macros.map { it.name })
+        val needsConnection = command !is VoiceCommand.PowerOn && command !is VoiceCommand.RunMacro && command !is VoiceCommand.Unknown
+        if (needsConnection && connectedController() == null) return VoiceFeedback.Failed(notConnectedError())
+        when (command) {
+            is VoiceCommand.LaunchApp -> launchApp(command.app)
+            is VoiceCommand.Key -> keySequence(List(command.times) { command.key }, VOICE_REPEAT_GAP_MS)
+            is VoiceCommand.SetVolume -> enqueue { it.applyVolume(command.level, VOICE_REPEAT_GAP_MS) }
+            VoiceCommand.PowerOn -> powerOn()
+            VoiceCommand.PowerOff -> powerOff()
+            is VoiceCommand.Channel -> keySequence(command.number.mapNotNull(MacroStep::digitKey))
+            is VoiceCommand.Search -> enqueue { controller ->
+                controller.sendKey(RemoteKey.SEARCH)
+                if (TvCapability.TEXT_INPUT in controller.capabilities) {
+                    delay(SEARCH_OPEN_MS)
+                    controller.sendText(command.query)
+                }
+            }
+            is VoiceCommand.RunMacro -> {
+                val name = VoiceCommandParser.matchMacro(command.name, macros.map { it.name })
+                val macro = macros.firstOrNull { it.name == name } ?: return VoiceFeedback.MacroNotFound(command.name)
+                macroRunner.run(macro)
+                return VoiceFeedback.Done(VoiceCommand.RunMacro(macro.name))
+            }
+            is VoiceCommand.Unknown -> return VoiceFeedback.NotUnderstood(command.text)
+        }
+        return VoiceFeedback.Done(command)
+    }
+
+    // ---- Auto-detect -------------------------------------------------------------------------------------------
+
+    private suspend fun detectHomeTv() {
+        if (!homeTvDetector.shouldCheck()) return
+        // Give the normal connection a head start: if it works, there is nothing to detect.
+        if (sessionManager.state.value == ConnectionState.Connected && sessionManager.device.value?.id == deviceId) return
+        val better = runCatching { homeTvDetector.findBetterTv(deviceId) }.getOrNull() ?: return
+        if (!started || connectedController() != null) return
+        _events.send(RemoteEvent.SwitchTv(better.id, better.name))
     }
 
     override val acceptsVolumeKeys: Boolean
@@ -318,6 +486,18 @@ class RemoteViewModel @Inject constructor(
         _events.trySend(RemoteEvent.Error(error))
     }
 
+    private fun launchIo(block: suspend () -> Unit) {
+        viewModelScope.launch { block() }
+    }
+
+    private data class Extras(
+        val macros: List<Macro>,
+        val macroRun: MacroRunState,
+        val favorites: List<Favorite>,
+        val sleepTimer: SleepTimerState?,
+        val fadePreference: Boolean,
+    )
+
     private data class ControllerDetails(
         val capabilities: Set<TvCapability> = emptySet(),
         val volume: VolumeState? = null,
@@ -327,5 +507,11 @@ class RemoteViewModel @Inject constructor(
     private companion object {
         const val COMMAND_BUFFER = 32
         const val ERROR_THROTTLE_MS = 2_000L
+        /** Between the keys of a sequence (channel digits). */
+        const val SEQUENCE_GAP_MS = 250L
+        /** Between repeats of a spoken "volume up". */
+        const val VOICE_REPEAT_GAP_MS = 180L
+        /** Time for the TV's search screen to open before typing. */
+        const val SEARCH_OPEN_MS = 1_500L
     }
 }

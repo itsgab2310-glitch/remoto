@@ -20,7 +20,7 @@ class StartViewModel @Inject constructor(
 ) : ViewModel() {
     /** `null` while loading; then fixed for the lifetime of the activity. */
     val startRoute: StateFlow<AppRoute?> =
-        combine(settings.selectedDeviceId, tvRepository.devices, ::startDestination)
+        combine(settings.settings, tvRepository.devices) { prefs, tvs -> startDestination(prefs.selectedDeviceId, tvs, prefs.onboardingDone) }
             .take(1)
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 }

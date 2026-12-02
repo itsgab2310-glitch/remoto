@@ -3,6 +3,7 @@ package app.remoto.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import app.remoto.core.data.settings.ThemeSkin
 
 /**
@@ -35,6 +36,12 @@ data class RemotoColors(
     /** Offline / neutral status. */
     val idle: Color,
     val shadow: Color,
+    /** Bottom inner shade of glass surfaces (the CLASSIC bevel); transparent for flat skins. */
+    val glassShade: Color = Color.Transparent,
+    /** Strength of the outer glow drawn around bordered surfaces in the border's color (NEON); 0 = none. */
+    val outlineGlow: Float = 0f,
+    /** Border width of glass surfaces. */
+    val borderWidth: Float = 1f,
 )
 
 /** Palette constants from the approved visual direction. */
@@ -64,18 +71,24 @@ object RemotoPalette {
     const val SYSTEM_ACCENT: Long = 0L
 }
 
-/** Builds the palette for [skin] and [accent]. */
+/**
+ * Builds the palette for [skin] and [accent]. Skins never move anything: they only change surfaces, borders, glows
+ * and colors, so the remote layout is identical in all of them.
+ *
+ * - SYSTEM ("Vetro"): frosted glass on a blue-grey radial background (the reference look).
+ * - AMOLED: pure black, crisp hairlines, no highlight — saves battery on OLED screens.
+ * - CLASSIC: graphite plastic with a bevel (strong top highlight, bottom shade), like a physical remote.
+ * - MINIMAL: flat background and flat fills, no borders, no highlights.
+ * - NEON: deep indigo, accent-colored outlines with a soft outer glow.
+ */
 fun remotoColors(skin: ThemeSkin, accent: Color = RemotoPalette.Periwinkle): RemotoColors {
-    val amoled = skin == ThemeSkin.AMOLED
-    val minimal = skin == ThemeSkin.MINIMAL
-    val classic = skin == ThemeSkin.CLASSIC
-    return RemotoColors(
-        backgroundTop = if (amoled) Color.Black else RemotoPalette.BackgroundTop,
-        backgroundBottom = if (amoled) Color.Black else RemotoPalette.BackgroundBottom,
-        glass = Color.White.copy(alpha = if (classic) 0.075f else 0.055f),
+    val base = RemotoColors(
+        backgroundTop = RemotoPalette.BackgroundTop,
+        backgroundBottom = RemotoPalette.BackgroundBottom,
+        glass = Color.White.copy(alpha = 0.055f),
         glassStrong = Color.White.copy(alpha = 0.11f),
-        glassBorder = Color.White.copy(alpha = if (minimal) 0.0f else 0.085f),
-        glassHighlight = Color.White.copy(alpha = if (minimal) 0.0f else if (classic) 0.07f else 0.045f),
+        glassBorder = Color.White.copy(alpha = 0.085f),
+        glassHighlight = Color.White.copy(alpha = 0.045f),
         textPrimary = RemotoPalette.TextPrimary,
         textSecondary = RemotoPalette.TextSecondary,
         accent = accent,
@@ -87,6 +100,48 @@ fun remotoColors(skin: ThemeSkin, accent: Color = RemotoPalette.Periwinkle): Rem
         idle = RemotoPalette.Idle,
         shadow = Color.Black.copy(alpha = 0.45f),
     )
+    return when (skin) {
+        ThemeSkin.SYSTEM -> base
+        ThemeSkin.AMOLED -> base.copy(
+            backgroundTop = Color.Black,
+            backgroundBottom = Color.Black,
+            glass = Color.White.copy(alpha = 0.045f),
+            glassStrong = Color.White.copy(alpha = 0.12f),
+            glassBorder = Color.White.copy(alpha = 0.14f),
+            glassHighlight = Color.Transparent,
+        )
+        ThemeSkin.CLASSIC -> base.copy(
+            backgroundTop = Color(0xFF2C2E35),
+            backgroundBottom = Color(0xFF111215),
+            glass = Color(0xFF3A3D45).copy(alpha = 0.92f),
+            glassStrong = Color(0xFF4A4E58),
+            glassBorder = Color.Black.copy(alpha = 0.55f),
+            glassHighlight = Color.White.copy(alpha = 0.16f),
+            glassShade = Color.Black.copy(alpha = 0.32f),
+            textPrimary = Color(0xFFF1EFEA),
+            textSecondary = Color(0xFFB1ADA4),
+        )
+        ThemeSkin.MINIMAL -> base.copy(
+            backgroundTop = Color(0xFF121419),
+            backgroundBottom = Color(0xFF121419),
+            glass = Color.White.copy(alpha = 0.07f),
+            glassStrong = Color.White.copy(alpha = 0.14f),
+            glassBorder = Color.Transparent,
+            glassHighlight = Color.Transparent,
+            borderWidth = 0f,
+        )
+        ThemeSkin.NEON -> base.copy(
+            backgroundTop = lerp(Color(0xFF140F2E), accent, 0.16f),
+            backgroundBottom = Color(0xFF06050C),
+            glass = accent.copy(alpha = 0.05f),
+            glassStrong = accent.copy(alpha = 0.16f),
+            glassBorder = accent.copy(alpha = 0.7f),
+            glassHighlight = Color.Transparent,
+            outlineGlow = 1f,
+            borderWidth = 1.5f,
+            textSecondary = lerp(RemotoPalette.TextSecondary, accent, 0.25f),
+        )
+    }
 }
 
 val LocalRemotoColors = staticCompositionLocalOf { remotoColors(ThemeSkin.DEFAULT) }

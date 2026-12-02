@@ -100,7 +100,8 @@ class SettingsRepositoryTest {
 
     @Test
     fun `unknown theme names fall back to default`() {
-        assertThat(ThemeSkin.fromName("NEON")).isEqualTo(ThemeSkin.SYSTEM)
+        assertThat(ThemeSkin.fromName("HOLOGRAM")).isEqualTo(ThemeSkin.SYSTEM)
+        assertThat(ThemeSkin.fromName("NEON")).isEqualTo(ThemeSkin.NEON)
         assertThat(ThemeSkin.fromName(null)).isEqualTo(ThemeSkin.SYSTEM)
     }
 }

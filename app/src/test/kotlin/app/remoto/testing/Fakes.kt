@@ -226,3 +226,94 @@ fun discoveredTv(host: String = "192.168.1.50", name: String = "BRAVIA XR") = Di
     source = DiscoverySource.MDNS,
     secondaryProtocols = listOf(TvProtocol.SONY_BRAVIA),
 )
+
+/** In-memory [app.remoto.core.data.macro.MacroRepository]. */
+class FakeMacroRepository(initial: List<app.remoto.core.model.Macro> = emptyList()) : app.remoto.core.data.macro.MacroRepository {
+    val state = MutableStateFlow(initial)
+    override val macros: Flow<List<app.remoto.core.model.Macro>> = state
+    override fun observe(id: String) = state.map { list -> list.firstOrNull { it.id == id } }
+    override suspend fun get(id: String) = state.value.firstOrNull { it.id == id }
+    override suspend fun getAll() = state.value
+    override suspend fun save(macro: app.remoto.core.model.Macro) {
+        val list = state.value
+        state.value = if (list.any { it.id == macro.id }) list.map { if (it.id == macro.id) macro else it } else list + macro
+    }
+    override suspend fun delete(id: String) {
+        state.value = state.value.filterNot { it.id == id }
+    }
+    override suspend fun reorder(ids: List<String>) {
+        state.value = ids.mapNotNull { id -> state.value.firstOrNull { it.id == id } }
+    }
+    override suspend fun replaceAll(macros: List<app.remoto.core.model.Macro>) {
+        state.value = macros
+    }
+}
+
+/** Records sleep timer scheduling instead of using WorkManager. */
+class FakeSleepScheduler : app.remoto.feature.sleep.SleepTimerScheduler {
+    val scheduled = mutableListOf<Pair<String, app.remoto.feature.sleep.SleepTimerPlan>>()
+    var cancels = 0
+    override fun schedule(deviceId: String, plan: app.remoto.feature.sleep.SleepTimerPlan) {
+        scheduled += deviceId to plan
+    }
+    override fun cancel() {
+        cancels++
+    }
+}
+
+/** Real [app.remoto.feature.macros.MacroRunner] on fakes, running in [TestScope.backgroundScope] (virtual time). */
+fun TestScope.macroRunner(
+    manager: TvSessionManager,
+    macros: app.remoto.core.data.macro.MacroRepository,
+    tvRepository: TvRepository,
+    settings: SettingsRepository = fakeSettings(),
+    timing: app.remoto.feature.macros.MacroTiming = app.remoto.feature.macros.MacroTiming(),
+) = app.remoto.feature.macros.MacroRunner(
+    manager,
+    macros,
+    tvRepository,
+    settings,
+    app.remoto.feature.remote.ConnectionKeepAlive(manager, backgroundScope),
+    backgroundScope,
+    timing,
+)
+
+/** [app.remoto.feature.homedetect.HomeTvDetector] answering from fixed fakes. */
+fun homeTvDetector(
+    tvRepository: TvRepository,
+    reachable: Set<String> = emptySet(),
+    network: String? = "net-a",
+    dataStore: FakePreferencesDataStore = FakePreferencesDataStore(),
+) = app.remoto.feature.homedetect.HomeTvDetector(
+    tvRepository,
+    app.remoto.core.data.network.NetworkMemory(dataStore),
+    { network },
+    { devices, _ -> devices.map { it.id }.filter { it in reachable }.toSet() },
+)
+
+/** [app.remoto.feature.remote.RemoteViewModel] for [deviceId] wired to fakes; extra collaborators are fresh fakes. */
+fun TestScope.remoteViewModel(
+    manager: TvSessionManager,
+    repository: FakeTvRepository,
+    network: FakeNetworkMonitor,
+    settings: SettingsRepository,
+    router: app.remoto.core.input.VolumeKeyRouter,
+    deviceId: String = "tv-1",
+    macros: FakeMacroRepository = FakeMacroRepository(),
+    detector: app.remoto.feature.homedetect.HomeTvDetector = homeTvDetector(repository),
+    sleepScheduler: FakeSleepScheduler = FakeSleepScheduler(),
+    dataStore: FakePreferencesDataStore = FakePreferencesDataStore(),
+) = app.remoto.feature.remote.RemoteViewModel(
+    androidx.lifecycle.SavedStateHandle(mapOf("deviceId" to deviceId)),
+    repository,
+    manager,
+    network,
+    settings,
+    app.remoto.feature.remote.ConnectionKeepAlive(manager, backgroundScope),
+    router,
+    macros,
+    macroRunner(manager, macros, repository, settings),
+    app.remoto.core.data.favorites.FavoritesRepository(dataStore),
+    app.remoto.feature.sleep.SleepTimer(app.remoto.core.data.sleep.SleepTimerStore(dataStore), sleepScheduler),
+    detector,
+)

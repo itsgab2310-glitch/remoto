@@ -57,7 +57,7 @@ fun BrandPickerScreen(onBack: () -> Unit, onSelect: (BrandChoice) -> Unit, modif
             EntranceItem(index++) { TileRow(row, onSelect) }
         }
         EntranceItem(index++) { BrandTile(BrandChoice.OTHER, onSelect, Modifier.fillMaxWidth(), wide = true) }
-        EntranceItem(index++) {
+        if (BrandChoice.comingSoon.isNotEmpty()) EntranceItem(index++) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     stringResource(R.string.brand_coming_soon),

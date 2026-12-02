@@ -1,6 +1,21 @@
 package app.remoto.feature.settings
 
 import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.SettingsBackupRestore
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import app.remoto.ui.theme.LocalRemotoColors
+import app.remoto.ui.theme.remotoBackground
+import app.remoto.ui.theme.remotoColors
+import app.remoto.ui.theme.softGlow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,6 +90,8 @@ data class SettingsActions(
     val onSkin: (ThemeSkin) -> Unit = {},
     val onAccent: (Long?) -> Unit = {},
     val onForgetAll: () -> Unit = {},
+    val onOpenScenes: () -> Unit = {},
+    val onOpenBackup: () -> Unit = {},
 )
 
 private val ThemeSkin.labelRes: Int
@@ -83,6 +100,7 @@ private val ThemeSkin.labelRes: Int
         ThemeSkin.AMOLED -> R.string.skin_amoled
         ThemeSkin.CLASSIC -> R.string.skin_classic
         ThemeSkin.MINIMAL -> R.string.skin_minimal
+        ThemeSkin.NEON -> R.string.skin_neon
     }
 
 private val accentNames = listOf(R.string.accent_periwinkle, R.string.accent_mint, R.string.accent_amber, R.string.accent_pink)
@@ -106,7 +124,12 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
             Label(stringResource(R.string.settings_accent))
             AccentSwatches(settings.accentColor, actions.onAccent)
             Label(stringResource(R.string.settings_skin))
-            SkinChips(settings.themeSkin, actions.onSkin)
+            SkinPreviews(settings.themeSkin, Remoto.colors.accent, actions.onSkin)
+        }
+
+        Section(stringResource(R.string.settings_section_extras)) {
+            LinkRow(Icons.Rounded.AutoAwesome, stringResource(R.string.settings_scenes), stringResource(R.string.settings_scenes_desc), actions.onOpenScenes)
+            LinkRow(Icons.Rounded.SettingsBackupRestore, stringResource(R.string.settings_backup), stringResource(R.string.settings_backup_desc), actions.onOpenBackup)
         }
 
         Section(stringResource(R.string.settings_section_tvs)) {
@@ -294,27 +317,88 @@ private fun Swatch(
     }
 }
 
+/** A row opening another screen (48dp+, whole row clickable). */
 @Composable
-private fun SkinChips(current: ThemeSkin, onSkin: (ThemeSkin) -> Unit) {
+private fun LinkRow(icon: ImageVector, title: String, description: String, onClick: () -> Unit) {
     val colors = Remoto.colors
-    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ThemeSkin.entries.forEach { skin ->
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(RemotoShapes.Small)
+            .clickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = colors.accent)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.textSecondary)
+    }
+}
+
+/**
+ * One live mini remote per skin, drawn with that skin's own palette (and the current [accent]), so the difference
+ * is visible before choosing. Selecting applies the skin at once.
+ */
+@Composable
+private fun SkinPreviews(current: ThemeSkin, accent: Color, onSkin: (ThemeSkin) -> Unit) {
+    val colors = Remoto.colors
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        ThemeSkin.entries.filter { it.isAvailable() }.forEach { skin ->
             val selected = skin == current
-            Box(
+            val name = stringResource(skin.labelRes)
+            Column(
                 Modifier
-                    .heightIn(min = 48.dp)
-                    .glass(
-                        RemotoShapes.Pill,
-                        colors,
-                        fill = if (selected) colors.accent.copy(alpha = 0.18f) else colors.glass,
-                        border = if (selected) colors.accent.copy(alpha = 0.6f) else colors.glassBorder,
-                    )
+                    .clip(RemotoShapes.Button)
                     .selectable(selected = selected, role = Role.RadioButton) { onSkin(skin) }
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
-                contentAlignment = Alignment.Center,
+                    .padding(4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(stringResource(skin.labelRes), style = MaterialTheme.typography.labelLarge, color = if (selected) colors.accent else colors.textPrimary)
+                val previewColors = remember(skin, accent) { remotoColors(skin, accent) }
+                Box(
+                    Modifier
+                        .size(width = 84.dp, height = 116.dp)
+                        .clip(RemotoShapes.Button)
+                        .remotoBackground(previewColors)
+                        .border(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.glassBorder, RemotoShapes.Button)
+                        .clearAndSetSemantics { },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CompositionLocalProvider(LocalRemotoColors provides previewColors) { MiniRemote() }
+                }
+                Text(
+                    name,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) colors.accent else colors.textPrimary,
+                    maxLines = 1,
+                )
             }
+        }
+    }
+}
+
+/** Tiny remote drawn with the current [LocalRemotoColors]: D-pad with OK, a pill row and two rockers. */
+@Composable
+private fun MiniRemote() {
+    val colors = Remoto.colors
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(46.dp).glass(CircleShape, colors), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(18.dp).softGlow(colors.accent, 0.6f).clip(CircleShape).background(colors.accent))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            repeat(3) { Box(Modifier.size(width = 16.dp, height = 9.dp).glass(RemotoShapes.Pill, colors)) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.size(width = 18.dp, height = 28.dp).glass(RemotoShapes.Small, colors))
+            Box(Modifier.size(width = 12.dp, height = 28.dp).glass(RemotoShapes.Small, colors, fill = colors.accent.copy(alpha = 0.16f), border = colors.accent.copy(alpha = 0.32f)))
+            Box(Modifier.size(width = 18.dp, height = 28.dp).glass(RemotoShapes.Small, colors))
         }
     }
 }

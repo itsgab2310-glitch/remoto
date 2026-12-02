@@ -10,9 +10,23 @@ enum class ThemeSkin {
     CLASSIC,
     /** Flat, minimal buttons. */
     MINIMAL,
+    /** Dark with saturated accent outlines and glows. */
+    NEON,
     ;
 
+    /**
+     * Monetization hook: a future "Pro" tier could gate some skins. Every skin is free today; a gated skin would
+     * return `true` here and the UI would ask [isAvailable] before applying it. No billing exists.
+     */
+    val isProCandidate: Boolean get() = this == NEON || this == CLASSIC
+
+    /** Whether the user may pick this skin. [proUnlocked] is always `true` while everything is free. */
+    fun isAvailable(proUnlocked: Boolean = true): Boolean = !isProCandidate || proUnlocked || !PRO_GATING_ENABLED
+
     companion object {
+        /** Kept `false`: all skins are free. Flipping it is the only switch a future paywall would need here. */
+        const val PRO_GATING_ENABLED = false
+
         val DEFAULT = SYSTEM
 
         fun fromName(name: String?): ThemeSkin = entries.firstOrNull { it.name == name } ?: DEFAULT

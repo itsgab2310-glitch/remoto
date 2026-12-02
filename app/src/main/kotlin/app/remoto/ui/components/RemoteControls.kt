@@ -174,6 +174,7 @@ fun <T> SegmentedBar(
         label = "segment",
     )
     val haptics = rememberHapticPlayer()
+    val compact = options.size >= 4
     Row(
         modifier
             .heightIn(min = 60.dp)
@@ -211,9 +212,17 @@ fun <T> SegmentedBar(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(icon(option), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-                    Text(label(option), style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1)
+                if (compact) {
+                    // Four or more segments: icon over a small label, so every label keeps fitting.
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 6.dp)) {
+                        Icon(icon(option), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                        Text(label(option), style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1, textAlign = TextAlign.Center)
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(icon(option), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                        Text(label(option), style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1)
+                    }
                 }
             }
         }

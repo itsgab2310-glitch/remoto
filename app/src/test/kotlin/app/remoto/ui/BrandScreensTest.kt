@@ -1,6 +1,7 @@
 package app.remoto.ui
 
 import android.app.Application
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -40,14 +41,14 @@ class BrandScreensTest {
     }
 
     @Test
-    fun comingSoonBrandsAreDisabledWithANote() {
+    fun samsungLgAndRokuAreSelectableAndShowTheirSetup() {
         val picked = mutableListOf<BrandChoice>()
         rule.setThemed { BrandPickerScreen(onBack = {}, onSelect = { picked += it }) }
         listOf(R.string.brand_samsung, R.string.brand_lg, R.string.brand_roku).forEach {
-            rule.onNodeWithContentDescription(str(R.string.brand_coming_soon_cd, str(it))).performScrollTo().assertIsNotEnabled().performClick()
+            rule.onNodeWithContentDescription(str(it), substring = true).performScrollTo().assertIsEnabled().performClick()
         }
-        rule.onNodeWithText(str(R.string.brand_coming_soon_note)).performScrollTo().assertExists()
-        assertThat(picked).isEmpty()
+        rule.onNodeWithText(str(R.string.brand_coming_soon_note)).assertDoesNotExist()
+        assertThat(picked).containsExactly(BrandChoice.SAMSUNG, BrandChoice.LG, BrandChoice.ROKU).inOrder()
     }
 
     @Test
