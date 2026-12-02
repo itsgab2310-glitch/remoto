@@ -17,8 +17,8 @@ android {
         applicationId = "app.remoto"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.2.0"
+        versionCode = 5
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -106,6 +106,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     // Sleep timer: turns the TV off even when the app is closed.
     implementation("androidx.work:work-runtime-ktx:2.10.5")
+    // Home screen widget (Phase 6 system surfaces).
+    implementation("androidx.glance:glance-appwidget:1.2.0")
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

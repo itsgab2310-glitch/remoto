@@ -20,6 +20,10 @@ class ConnectionKeepAlive @Inject constructor(
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     private var holders = 0
+
+    /** Someone (a visible screen, a running scene, a quick action) needs the connection right now. */
+    val isHeld: Boolean
+        @Synchronized get() = holders > 0
     private var pendingDisconnect: Job? = null
 
     /** Marks the connection as needed; cancels a pending disconnect. */
@@ -30,15 +34,18 @@ class ConnectionKeepAlive @Inject constructor(
         pendingDisconnect = null
     }
 
-    /** Balances one [acquire]; the last release schedules a disconnect after [GRACE_PERIOD_MS]. */
+    /**
+     * Balances one [acquire]; the last release schedules a disconnect after [graceMs] (system surfaces such as the
+     * widget or the Quick Settings tiles use a shorter grace than the app UI).
+     */
     @Synchronized
-    fun release() {
+    fun release(graceMs: Long = GRACE_PERIOD_MS) {
         if (holders == 0) return
         holders--
         if (holders > 0) return
         pendingDisconnect?.cancel()
         pendingDisconnect = scope.launch {
-            delay(GRACE_PERIOD_MS)
+            delay(graceMs)
             sessionManager.disconnect()
         }
     }

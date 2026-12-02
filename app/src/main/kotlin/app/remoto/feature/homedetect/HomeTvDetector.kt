@@ -12,6 +12,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet4Address
@@ -70,12 +71,22 @@ class AndroidNetworkFingerprint @Inject constructor(@param:ApplicationContext pr
  * Checks at most once per app start and again whenever the network fingerprint changes.
  */
 @Singleton
-class HomeTvDetector @Inject constructor(
+class HomeTvDetector internal constructor(
     private val tvRepository: TvRepository,
     private val memory: NetworkMemory,
     private val fingerprint: NetworkFingerprintProvider,
     private val probe: ReachabilityProbe,
+    /** Where the blocking network fingerprint is read; injectable so tests stay on virtual time. */
+    private val ioDispatcher: CoroutineDispatcher,
 ) {
+    @Inject
+    constructor(
+        tvRepository: TvRepository,
+        memory: NetworkMemory,
+        fingerprint: NetworkFingerprintProvider,
+        probe: ReachabilityProbe,
+    ) : this(tvRepository, memory, fingerprint, probe, Dispatchers.IO)
+
     private var checkedOnce = false
     private var lastNetwork: String? = null
 
@@ -93,7 +104,7 @@ class HomeTvDetector @Inject constructor(
     suspend fun findBetterTv(selectedId: String): TvDevice? {
         val saved = tvRepository.devices.first()
         if (saved.size < 2) return null
-        val network = withContext(Dispatchers.IO) { fingerprint.current() }
+        val network = withContext(ioDispatcher) { fingerprint.current() }
         val lastSeen = memory.current()
         val candidates = HomeTvSelector.probeOrder(selectedId, saved, network, lastSeen)
         val reachable = probe.reachable(candidates, PROBE_BUDGET_MS)
@@ -102,7 +113,7 @@ class HomeTvDetector @Inject constructor(
 
     /** Records that [deviceId] is reachable from the current network. */
     suspend fun rememberNetwork(deviceId: String) {
-        val network = withContext(Dispatchers.IO) { fingerprint.current() } ?: return
+        val network = withContext(ioDispatcher) { fingerprint.current() } ?: return
         memory.remember(deviceId, network)
     }
 

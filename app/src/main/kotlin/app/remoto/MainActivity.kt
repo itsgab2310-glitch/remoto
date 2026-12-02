@@ -2,6 +2,7 @@ package app.remoto
 
 import android.annotation.SuppressLint
 import android.graphics.Color
+import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.animation.AccelerateInterpolator
@@ -24,6 +25,7 @@ import app.remoto.core.data.settings.SettingsRepository
 import app.remoto.core.haptics.Haptics
 import app.remoto.core.haptics.LocalHaptics
 import app.remoto.core.input.VolumeKeyRouter
+import app.remoto.feature.system.shortcut.LaunchRequests
 import app.remoto.navigation.RemotoNavHost
 import app.remoto.navigation.StartViewModel
 import app.remoto.ui.components.LocalOptionalHaptics
@@ -52,6 +54,8 @@ class MainActivity : ComponentActivity() {
         splash.setKeepOnScreenCondition { startViewModel.startRoute.value == null }
         splash.setOnExitAnimationListener(::playSplashExit)
         super.onCreate(savedInstanceState)
+        // Launcher shortcuts ("Comando vocale"): only the fixed actions are honoured, extras are ignored.
+        if (savedInstanceState == null) LaunchRequests.handle(intent?.action)
         // Always-dark UI: light system bar icons on a transparent bar.
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -68,6 +72,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        LaunchRequests.handle(intent.action)
     }
 
     /** Zooms the TV toward the user while the splash fades into the app (skipped with animations off). */

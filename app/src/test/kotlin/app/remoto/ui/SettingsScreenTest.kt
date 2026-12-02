@@ -1,7 +1,9 @@
 package app.remoto.ui
 
 import android.app.Application
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -39,6 +41,8 @@ class SettingsScreenTest {
                 onSkin = { calls += it },
                 onAccent = { calls += "accent" to it },
                 onForgetAll = { calls += "forgetAll" },
+                onRemoteNotification = { calls += "notification" to it },
+                onNotificationOnLockScreen = { calls += "lockScreen" to it },
             ),
         )
     }
@@ -73,5 +77,20 @@ class SettingsScreenTest {
     fun forgetAllIsDisabledWithoutTvs() {
         show(SettingsUiState(AppSettings(), savedTvCount = 0))
         rule.onNodeWithText(str(R.string.settings_forget_all)).performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun notificationRemoteToggles() {
+        show()
+        rule.onAllNodesWithText(str(R.string.settings_notification_lock_screen)).assertCountEquals(0)
+        rule.onNodeWithText(str(R.string.settings_remote_notification)).performScrollTo().performClick()
+        assertThat(calls).containsExactly("notification" to true)
+    }
+
+    @Test
+    fun lockScreenToggleShowsOnlyWithTheNotification() {
+        show(SettingsUiState(AppSettings(remoteNotification = true), savedTvCount = 1))
+        rule.onNodeWithText(str(R.string.settings_notification_lock_screen)).performScrollTo().performClick()
+        assertThat(calls).containsExactly("lockScreen" to false)
     }
 }

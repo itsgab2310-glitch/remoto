@@ -8,6 +8,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Voice commands only, requested at runtime with a rationale; audio is transcribed by the phone's speech service. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Optional notification remote (opt-in in Settings, requested at runtime on API 33+). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Puts the opt-in notification remote back after a reboot. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
         <!-- SpeechRecognizer needs to see the recognition service (package visibility, API 30+). -->
@@ -35,7 +39,91 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Long press on a Remoto Quick Settings tile opens the app. -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- Headless launcher shortcuts (power, mute, scenes). Launchers start shortcuts as the app itself: not exported. -->
+        <activity
+            android:name=".feature.system.shortcut.ShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <!-- Quick Settings tiles: exported only to the system UI (BIND_QUICK_SETTINGS_TILE). -->
+        <service
+            android:name=".feature.system.tile.PowerTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_quick_tv"
+            android:label="@string/quick_tile_power"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".feature.system.tile.MuteTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_quick_mute"
+            android:label="@string/quick_tile_mute"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".feature.system.tile.VolumeUpTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_quick_volume_up"
+            android:label="@string/quick_tile_volume_up"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".feature.system.tile.VolumeDownTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_quick_volume_down"
+            android:label="@string/quick_tile_volume_down"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Home screen widget (Glance). Exported with the standard update filter only. -->
+        <receiver
+            android:name=".feature.system.widget.RemoteWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/remote_widget_info" />
+        </receiver>
+
+        <!-- Notification remote buttons: explicit, immutable PendingIntents only. -->
+        <receiver
+            android:name=".feature.system.notification.RemoteNotificationReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".feature.system.notification.RemoteNotificationBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <!-- Shares exported scenes (cacheDir/exports only, see res/xml/file_paths.xml). -->
         <provider
             android:name="androidx.core.content.FileProvider"

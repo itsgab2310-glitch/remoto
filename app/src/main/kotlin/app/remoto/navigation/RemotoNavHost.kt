@@ -58,6 +58,8 @@ import app.remoto.feature.pairing.PairingViewModel
 import app.remoto.feature.remote.RemoteEvent
 import app.remoto.feature.remote.RemoteScreen
 import app.remoto.feature.remote.RemoteViewModel
+import app.remoto.feature.system.notification.rememberRemoteNotificationToggle
+import app.remoto.feature.system.shortcut.LaunchRequests
 import app.remoto.feature.settings.SettingsActions
 import app.remoto.feature.settings.SettingsEvent
 import app.remoto.feature.settings.SettingsScreen
@@ -174,6 +176,7 @@ fun RemotoNavHost(startRoute: AppRoute, navController: NavHostController = remem
                 }
             }
             val state by vm.uiState.collectAsStateWithLifecycle()
+            val voiceRequested by LaunchRequests.voice.collectAsStateWithLifecycle()
             // Auto-detect brought us here: say so once, subtly.
             var announced by rememberSaveable { mutableStateOf(!route.autoSwitched) }
             val name = state.device?.name
@@ -207,6 +210,8 @@ fun RemotoNavHost(startRoute: AppRoute, navController: NavHostController = remem
                     onStartSleepTimer = vm::startSleepTimer,
                     onCancelSleepTimer = vm::cancelSleepTimer,
                     onVoiceResult = vm::onVoiceResult,
+                    voiceRequested = voiceRequested,
+                    onVoiceRequestHandled = LaunchRequests::consumeVoice,
                 ),
             )
         }
@@ -276,6 +281,8 @@ fun RemotoNavHost(startRoute: AppRoute, navController: NavHostController = remem
             }
             val state by vm.uiState.collectAsStateWithLifecycle()
             val haptics = LocalOptionalHaptics.current
+            // Turning the notification remote on asks for POST_NOTIFICATIONS (API 33+) with a rationale first.
+            val notificationToggle = rememberRemoteNotificationToggle(vm::setRemoteNotification)
             SettingsScreen(
                 state = state,
                 actions = SettingsActions(
@@ -290,6 +297,8 @@ fun RemotoNavHost(startRoute: AppRoute, navController: NavHostController = remem
                     onForgetAll = vm::forgetAllTvs,
                     onOpenScenes = { navController.navigate(Macros) { launchSingleTop = true } },
                     onOpenBackup = { navController.navigate(Backup) { launchSingleTop = true } },
+                    onRemoteNotification = notificationToggle,
+                    onNotificationOnLockScreen = vm::setNotificationOnLockScreen,
                 ),
             )
         }

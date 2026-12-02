@@ -147,6 +147,10 @@ data class RemoteExtras(
     val onCancelSleepTimer: () -> Unit = {},
     /** Acts on a recognized phrase; returns what happened (shown in the voice sheet). */
     val onVoiceResult: (String) -> VoiceFeedback? = { null },
+    /** The "Comando vocale" launcher shortcut asked to start listening as soon as the remote shows. */
+    val voiceRequested: Boolean = false,
+    /** Called once the requested voice session has been started. */
+    val onVoiceRequestHandled: () -> Unit = {},
 )
 
 /**
@@ -183,6 +187,12 @@ fun RemoteScreen(
     }
     var sleepSheet by rememberSaveable { mutableStateOf(false) }
     val voice = rememberVoiceSession(extras.onVoiceResult)
+    LaunchedEffect(extras.voiceRequested) {
+        if (extras.voiceRequested) {
+            extras.onVoiceRequestHandled()
+            voice.start()
+        }
+    }
     var tab by rememberSaveable { mutableStateOf(initialTab) }
     if (tab !in tabs) tab = RemoteTab.KEYS
     // The staggered entrance plays once, when the screen first appears; later tab switches just crossfade.

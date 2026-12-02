@@ -49,6 +49,10 @@ class SettingsViewModelTest {
             assertThat(awaitItem().settings.themeSkin).isEqualTo(ThemeSkin.AMOLED)
             vm.setAccentColor(0xFF6750A4)
             assertThat(awaitItem().settings.accentColor).isEqualTo(0xFF6750A4)
+            vm.setRemoteNotification(true)
+            assertThat(awaitItem().settings.remoteNotification).isTrue()
+            vm.setNotificationOnLockScreen(false)
+            assertThat(awaitItem().settings.notificationOnLockScreen).isFalse()
         }
     }
 

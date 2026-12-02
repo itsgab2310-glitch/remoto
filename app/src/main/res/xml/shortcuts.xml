@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static launcher shortcuts (long press on the icon). Scene shortcuts are added at runtime (DynamicShortcutsUpdater). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@drawable/ic_shortcut_power"
+        android:shortcutId="power"
+        android:shortcutLongLabel="@string/shortcut_power_long"
+        android:shortcutShortLabel="@string/shortcut_power_short">
+        <intent
+            android:action="app.remoto.action.QUICK"
+            android:targetClass="app.remoto.feature.system.shortcut.ShortcutActivity"
+            android:targetPackage="app.remoto">
+            <extra
+                android:name="app.remoto.extra.QUICK_ACTION"
+                android:value="power_toggle" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/ic_shortcut_mute"
+        android:shortcutId="mute"
+        android:shortcutLongLabel="@string/shortcut_mute_long"
+        android:shortcutShortLabel="@string/shortcut_mute_short">
+        <intent
+            android:action="app.remoto.action.QUICK"
+            android:targetClass="app.remoto.feature.system.shortcut.ShortcutActivity"
+            android:targetPackage="app.remoto">
+            <extra
+                android:name="app.remoto.extra.QUICK_ACTION"
+                android:value="mute" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/ic_shortcut_remote"
+        android:shortcutId="remote"
+        android:shortcutLongLabel="@string/shortcut_remote_long"
+        android:shortcutShortLabel="@string/shortcut_remote_short">
+        <intent
+            android:action="app.remoto.action.REMOTE"
+            android:targetClass="app.remoto.MainActivity"
+            android:targetPackage="app.remoto" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/ic_shortcut_mic"
+        android:shortcutId="voice"
+        android:shortcutLongLabel="@string/shortcut_voice_long"
+        android:shortcutShortLabel="@string/shortcut_voice_short">
+        <intent
+            android:action="app.remoto.action.VOICE"
+            android:targetClass="app.remoto.MainActivity"
+            android:targetPackage="app.remoto" />
+    </shortcut>
+</shortcuts>

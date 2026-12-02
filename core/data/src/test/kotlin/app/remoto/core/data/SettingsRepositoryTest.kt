@@ -104,4 +104,35 @@ class SettingsRepositoryTest {
         assertThat(ThemeSkin.fromName("NEON")).isEqualTo(ThemeSkin.NEON)
         assertThat(ThemeSkin.fromName(null)).isEqualTo(ThemeSkin.SYSTEM)
     }
+
+    @Test
+    fun `system surface toggles default and persist across instances`() = runTest {
+        val file = File(tmp.root, "surfaces.preferences_pb")
+        val repo = repository(file)
+        val defaults = repo.settings.first()
+        assertThat(defaults.remoteNotification).isFalse()
+        assertThat(defaults.notificationOnLockScreen).isTrue()
+        repo.setRemoteNotification(true)
+        repo.setNotificationOnLockScreen(false)
+        assertThat(repo.remoteNotification.first()).isTrue()
+        assertThat(repo.notificationOnLockScreen.first()).isFalse()
+        assertThat(repo.settings.first().remoteNotification).isTrue()
+    }
+
+    @Test
+    fun `recent scenes are most recent first, deduplicated and capped`() = runTest {
+        val repo = repository()
+        listOf("a", "b", "c", "b", "d", "e", "f").forEach { repo.noteMacroRun(it) }
+        assertThat(repo.recentMacroIds.first()).containsExactly("f", "e", "d", "b", "c").inOrder()
+        repo.retainRecentMacros(setOf("e", "b"))
+        assertThat(repo.recentMacroIds.first()).containsExactly("e", "b").inOrder()
+    }
+
+    @Test
+    fun `malformed recent scene ids are ignored`() = runTest {
+        val repo = repository()
+        repo.noteMacroRun("x".repeat(100))
+        repo.noteMacroRun("ok")
+        assertThat(repo.recentMacroIds.first()).containsExactly("ok")
+    }
 }

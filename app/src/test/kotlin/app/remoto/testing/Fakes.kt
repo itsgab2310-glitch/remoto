@@ -289,6 +289,8 @@ fun homeTvDetector(
     app.remoto.core.data.network.NetworkMemory(dataStore),
     { network },
     { devices, _ -> devices.map { it.id }.filter { it in reachable }.toSet() },
+    // Inline: no real IO thread, so nothing resumes on Dispatchers.Main after a test has reset it.
+    kotlinx.coroutines.Dispatchers.Unconfined,
 )
 
 /** [app.remoto.feature.remote.RemoteViewModel] for [deviceId] wired to fakes; extra collaborators are fresh fakes. */

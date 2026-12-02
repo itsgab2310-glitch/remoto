@@ -57,6 +57,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setOneHandedMode(enabled: Boolean) = persist { settings.setOneHandedMode(enabled) }
 
+    fun setRemoteNotification(enabled: Boolean) = persist { settings.setRemoteNotification(enabled) }
+
+    fun setNotificationOnLockScreen(enabled: Boolean) = persist { settings.setNotificationOnLockScreen(enabled) }
+
     fun setThemeSkin(skin: ThemeSkin) = persist { settings.setThemeSkin(skin) }
 
     /** ARGB accent; `null` restores the theme / dynamic color. */

@@ -148,6 +148,13 @@ class MacroRunner @Inject constructor(
     /** Runs [macro], suspending until it ends. Throws [CancellationException] when cancelled. */
     suspend fun execute(macro: Macro): MacroResult {
         val device = resolveDevice(macro) ?: return fail(macro.id, macro.name, -1, UiError.NO_TV)
+        // Recent scenes feed the launcher's dynamic shortcuts; never let bookkeeping stop the scene.
+        try {
+            settings.noteMacroRun(macro.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
         keepAlive.acquire()
         try {
             select(device)

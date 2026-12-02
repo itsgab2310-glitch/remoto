@@ -92,6 +92,8 @@ data class SettingsActions(
     val onForgetAll: () -> Unit = {},
     val onOpenScenes: () -> Unit = {},
     val onOpenBackup: () -> Unit = {},
+    val onRemoteNotification: (Boolean) -> Unit = {},
+    val onNotificationOnLockScreen: (Boolean) -> Unit = {},
 )
 
 private val ThemeSkin.labelRes: Int
@@ -130,6 +132,28 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
         Section(stringResource(R.string.settings_section_extras)) {
             LinkRow(Icons.Rounded.AutoAwesome, stringResource(R.string.settings_scenes), stringResource(R.string.settings_scenes_desc), actions.onOpenScenes)
             LinkRow(Icons.Rounded.SettingsBackupRestore, stringResource(R.string.settings_backup), stringResource(R.string.settings_backup_desc), actions.onOpenBackup)
+        }
+
+        Section(stringResource(R.string.settings_section_system)) {
+            ToggleRow(
+                stringResource(R.string.settings_remote_notification),
+                stringResource(R.string.settings_remote_notification_desc),
+                settings.remoteNotification,
+                actions.onRemoteNotification,
+            )
+            if (settings.remoteNotification) {
+                ToggleRow(
+                    stringResource(R.string.settings_notification_lock_screen),
+                    stringResource(R.string.settings_notification_lock_screen_desc),
+                    settings.notificationOnLockScreen,
+                    actions.onNotificationOnLockScreen,
+                )
+            }
+            Text(
+                stringResource(R.string.settings_system_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = Remoto.colors.textSecondary,
+            )
         }
 
         Section(stringResource(R.string.settings_section_tvs)) {
@@ -350,7 +374,7 @@ private fun SkinPreviews(current: ThemeSkin, accent: Color, onSkin: (ThemeSkin) 
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        ThemeSkin.entries.filter { it.isAvailable() }.forEach { skin ->
+        ThemeSkin.entries.forEach { skin ->
             val selected = skin == current
             val name = stringResource(skin.labelRes)
             Column(
