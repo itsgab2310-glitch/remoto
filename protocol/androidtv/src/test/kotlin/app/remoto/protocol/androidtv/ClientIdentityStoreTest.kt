@@ -37,4 +37,19 @@ class ClientIdentityStoreTest {
 
         assertThat(credentials.get(CredentialKeys.SCOPE, CredentialKeys.CLIENT_CERT)).isEqualTo(identity.certificate.encoded)
     }
+
+    @Test
+    fun `wiped identity is not resurrected from the in-memory cache`() = runTest {
+        val store = ClientIdentityStore(credentials, "Remoto")
+        val first = store.getOrCreate()
+        assertThat(store.getOrCreate()).isSameInstanceAs(first)
+
+        // The last Android TV was forgotten: the app removed the shared scope.
+        credentials.remove(CredentialKeys.SCOPE, CredentialKeys.CLIENT_CERT)
+        credentials.remove(CredentialKeys.SCOPE, CredentialKeys.CLIENT_KEY)
+
+        val second = store.getOrCreate()
+        assertThat(second.certificate.encoded).isNotEqualTo(first.certificate.encoded)
+        assertThat(credentials.get(CredentialKeys.SCOPE, CredentialKeys.CLIENT_CERT)).isEqualTo(second.certificate.encoded)
+    }
 }

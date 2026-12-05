@@ -56,6 +56,8 @@ class FakeTvController(
     val volumeSets = mutableListOf<Int>()
     var startPairingCalls = 0
     var powerOnCalls = 0
+    /** Virtual time [connect] takes before answering (a slow or silent TV). */
+    var connectDelayMs = 0L
 
     override val connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     override val volume = MutableStateFlow<VolumeState?>(null)
@@ -63,6 +65,7 @@ class FakeTvController(
 
     override suspend fun connect() {
         connectionState.value = ConnectionState.Connecting
+        if (connectDelayMs > 0) kotlinx.coroutines.delay(connectDelayMs)
         when (val error = connectResults.removeFirstOrNull()) {
             null -> connectionState.value = ConnectionState.Connected
             TvError.PairingRequired -> {
@@ -319,3 +322,17 @@ fun TestScope.remoteViewModel(
     app.remoto.feature.sleep.SleepTimer(app.remoto.core.data.sleep.SleepTimerStore(dataStore), sleepScheduler),
     detector,
 )
+
+/** [app.remoto.feature.devices.ForgetTvs] on fakes. */
+fun TestScope.forgetTvs(
+    repository: TvRepository,
+    credentials: FakeCredentialStore,
+    settings: app.remoto.core.data.settings.SettingsRepository,
+    macros: FakeMacroRepository = FakeMacroRepository(),
+    networkMemory: app.remoto.core.data.network.NetworkMemory = app.remoto.core.data.network.NetworkMemory(FakePreferencesDataStore()),
+    sleepTimer: app.remoto.feature.sleep.SleepTimer = app.remoto.feature.sleep.SleepTimer(
+        app.remoto.core.data.sleep.SleepTimerStore(FakePreferencesDataStore()),
+        FakeSleepScheduler(),
+    ),
+    manager: TvSessionManager = sessionManager(FakeFactory(TvProtocol.ANDROID_TV_REMOTE_V2)),
+) = app.remoto.feature.devices.ForgetTvs(repository, credentials, manager, settings, networkMemory, macros, sleepTimer)

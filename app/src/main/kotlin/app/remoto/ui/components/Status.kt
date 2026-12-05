@@ -11,9 +11,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.State
@@ -135,9 +132,10 @@ fun StatusChip(status: ConnectionUi, deviceLine: String?, modifier: Modifier = M
     val colors = Remoto.colors
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         StatusDot(status)
+        val reduce = Remoto.reduceMotion
         AnimatedContent(
             targetState = status,
-            transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(200)) },
+            transitionSpec = { sequentialFade(reduce) },
             label = "statusLabel",
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         ) { target ->

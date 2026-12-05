@@ -1,14 +1,12 @@
 package app.remoto.feature.remote
 
+import app.remoto.ui.components.sequentialFade
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -240,13 +238,8 @@ fun RemoteScreen(
                     }
                     AnimatedContent(
                         targetState = tab,
-                        transitionSpec = {
-                            if (reduce) {
-                                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                            } else {
-                                (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 24 }) togetherWith fadeOut(tween(140))
-                            }
-                        },
+                        transitionSpec = { sequentialFade(reduce) },
+                        contentAlignment = Alignment.TopCenter,
                         label = "tab",
                     ) { current ->
                         when (current) {

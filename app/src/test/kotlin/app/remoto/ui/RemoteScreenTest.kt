@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.unit.Density
 import app.remoto.ui.theme.RemotoTheme
 import androidx.compose.ui.test.click
@@ -182,5 +183,29 @@ class RemoteScreenTest {
         rule.waitForIdle()
         assertThat(keys).containsExactly(RemoteKey.MENU)
         assertThat(apps).containsExactly(KnownApp.YOUTUBE)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h700dp")
+    fun navPillsNeverWrapMidWordOnNarrowScreens() {
+        rule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.3f)) {
+                RemotoTheme(reduceMotion = true) {
+                    RemoteScreen(connected.copy(oneHandedMode = true), { keys += it }, {}, {}, {}, {}, {}, {})
+                }
+            }
+        }
+        listOf(RemoteKey.BACK, RemoteKey.HOME, RemoteKey.MENU).forEach { key ->
+            val matcher = androidx.compose.ui.test.hasText(label(key)) or androidx.compose.ui.test.hasContentDescription(label(key))
+            val node = rule.onAllNodes(matcher, useUnmergedTree = true).onFirst()
+            node.assertExists()
+            val semantics = node.fetchSemanticsNode()
+            if (semantics.config.contains(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)) {
+                val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                semantics.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                assertThat(layouts.single().lineCount).isEqualTo(1)
+            }
+        }
     }
 }

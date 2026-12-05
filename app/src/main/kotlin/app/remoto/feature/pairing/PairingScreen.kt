@@ -1,11 +1,6 @@
 package app.remoto.feature.pairing
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,15 +37,20 @@ import app.remoto.ui.components.RemotoPage
 import app.remoto.ui.components.TvIllustration
 import app.remoto.ui.components.WaitingDots
 import app.remoto.ui.components.WarningCard
+import app.remoto.ui.components.sequentialFade
 import app.remoto.ui.theme.Remoto
 import app.remoto.ui.theme.RemotoTheme
 import app.remoto.ui.theme.SpaceGroteskFamily
 
-/** Coarse phases of the pairing screen (each one crossfades into the next). */
+private val FireTvGuideSteps = setOf(PairingStep.CONNECTING, PairingStep.REQUESTING_CODE, PairingStep.ACCEPT_ON_TV)
+
+/** Coarse phases of the pairing screen (the old one fades out before the next fades in, never overlapping). */
 private enum class PairingPhase { WORKING, CODE, ACCEPT, PAIRED, FAILED, FIRE_TV_SETUP }
 
 private fun PairingUiState.phase(): PairingPhase = when {
     error?.showsFireTvGuide == true -> PairingPhase.FIRE_TV_SETUP
+    // A Fire TV always asks to accept on the TV: show its guide right away instead of a generic "connecting" page.
+    device?.protocol == TvProtocol.FIRE_TV && step in FireTvGuideSteps -> PairingPhase.ACCEPT
     else -> when (step) {
         PairingStep.CONNECTING, PairingStep.REQUESTING_CODE -> PairingPhase.WORKING
         PairingStep.ENTER_CODE, PairingStep.SUBMITTING -> PairingPhase.CODE
@@ -82,13 +82,8 @@ fun PairingScreen(
     RemotoPage(modifier, onBack = onBack, topLabel = stringResource(R.string.pairing_step, 2, 2)) {
         AnimatedContent(
             targetState = state.phase(),
-            transitionSpec = {
-                if (reduce) {
-                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                } else {
-                    (fadeIn(tween(300)) + scaleIn(tween(300), initialScale = 0.97f)) togetherWith fadeOut(tween(150))
-                }
-            },
+            transitionSpec = { sequentialFade(reduce) },
+            contentAlignment = Alignment.TopStart,
             label = "pairingPhase",
         ) { phase ->
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -181,6 +176,8 @@ private fun CodeEntry(
 @Composable
 private fun AcceptOnTv(state: PairingUiState) {
     if (state.device?.protocol == TvProtocol.FIRE_TV) {
+        // While the session retries, show why (e.g. TV unreachable) above the guide.
+        state.error?.let { WarningCard(stringResource(it.messageRes)) }
         FireTvGuide(waiting = true)
     } else {
         Illustration { WaitingDots() }

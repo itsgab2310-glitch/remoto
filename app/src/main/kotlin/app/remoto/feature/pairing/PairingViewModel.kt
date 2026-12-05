@@ -14,6 +14,7 @@ import app.remoto.core.model.PairingMethod
 import app.remoto.core.model.TvDevice
 import app.remoto.core.model.TvError
 import app.remoto.core.model.TvException
+import app.remoto.core.model.TvProtocol
 import app.remoto.core.ui.UiError
 import app.remoto.core.ui.toUiError
 import app.remoto.navigation.ARG_DEVICE_ID
@@ -64,12 +65,14 @@ data class PairingUiState(
 ) {
     val canSubmit: Boolean get() = step == PairingStep.ENTER_CODE && codeFormat?.isComplete(code) == true
 
+    /** [method] once the TV told it, otherwise what the protocol normally uses (so the copy is right from the start). */
+    val expectedMethod: PairingMethod get() = method ?: device?.protocol?.let(::expectedPairingMethod) ?: PairingMethod.CODE_ON_TV
+
     /** Instruction text for the current step, `null` on [PairingStep.FAILED] (show [error] instead). */
     @get:StringRes
     val instructionsRes: Int?
         get() = when (step) {
-            PairingStep.CONNECTING -> R.string.pairing_connecting
-            PairingStep.REQUESTING_CODE -> R.string.pairing_requesting_code
+            PairingStep.CONNECTING, PairingStep.REQUESTING_CODE -> workingInstructionsRes(step, expectedMethod)
             PairingStep.ENTER_CODE -> when (codeFormat) {
                 CodeFormat.HEX_6 -> R.string.pairing_instructions_android_tv
                 CodeFormat.DIGITS_4 -> R.string.pairing_instructions_bravia_pin
@@ -80,6 +83,24 @@ data class PairingUiState(
             PairingStep.PAIRED -> R.string.pairing_success
             PairingStep.FAILED -> null
         }
+}
+
+/**
+ * How a TV of [protocol] usually pairs, before `startPairing` says for sure: Android TV and Sony show a code,
+ * Fire TV / Samsung / LG ask to accept on the TV, Roku needs nothing.
+ */
+fun expectedPairingMethod(protocol: TvProtocol): PairingMethod = when (protocol) {
+    TvProtocol.ANDROID_TV_REMOTE_V2, TvProtocol.SONY_BRAVIA -> PairingMethod.CODE_ON_TV
+    TvProtocol.FIRE_TV, TvProtocol.SAMSUNG_TIZEN, TvProtocol.LG_WEBOS -> PairingMethod.ACCEPT_ON_TV
+    TvProtocol.ROKU_ECP -> PairingMethod.NONE
+}
+
+/** Copy while reaching the TV: "asking for a code" only when the TV really shows one. */
+@StringRes
+internal fun workingInstructionsRes(step: PairingStep, method: PairingMethod): Int = when {
+    method == PairingMethod.ACCEPT_ON_TV || method == PairingMethod.NONE -> R.string.pairing_connecting_to_tv
+    step == PairingStep.REQUESTING_CODE && method == PairingMethod.CODE_ON_TV -> R.string.pairing_requesting_code
+    else -> R.string.pairing_connecting
 }
 
 /** One-shot navigation requests from [PairingViewModel]. */

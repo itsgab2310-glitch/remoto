@@ -10,6 +10,7 @@
     <string name="error_no_network">You\'re offline: join your home Wi‑Fi.</string>
     <string name="pairing_connecting">Looking for the TV…</string>
     <string name="pairing_requesting_code">Asking the TV for a code…</string>
+    <string name="pairing_connecting_to_tv">Connecting to the TV…</string>
     <string name="pairing_instructions_android_tv">A 6‑character code is on the TV: type it here.</string>
     <string name="pairing_instructions_bravia_pin">A 4‑digit PIN is on the TV: type it here.</string>
     <string name="pairing_instructions_psk">Enter the pre‑shared key set on the TV (Settings › Network › IP control).</string>

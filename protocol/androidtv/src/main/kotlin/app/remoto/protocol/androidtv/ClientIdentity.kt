@@ -68,8 +68,10 @@ internal class ClientIdentityStore(
     @Volatile
     private var cached: ClientIdentity? = null
 
-    suspend fun getOrCreate(): ClientIdentity = cached ?: mutex.withLock {
-        cached ?: (load() ?: create()).also { cached = it }
+    /** The cache is dropped once the scope is wiped (the last Android TV was forgotten), so a stale identity is never reused. */
+    suspend fun getOrCreate(): ClientIdentity = mutex.withLock {
+        cached?.takeIf { credentialStore.get(CredentialKeys.SCOPE, CredentialKeys.CLIENT_CERT) != null }
+            ?: (load() ?: create()).also { cached = it }
     }
 
     private suspend fun load(): ClientIdentity? {

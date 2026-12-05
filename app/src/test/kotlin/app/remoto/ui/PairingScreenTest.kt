@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -105,5 +106,26 @@ class PairingScreenTest {
     fun pairedShowsSuccess() {
         rule.setThemed { PairingScreen(enterCode.copy(step = PairingStep.PAIRED), {}, {}, {}, {}, {}) }
         rule.onNodeWithText(str(R.string.pairing_success)).assertExists()
+    }
+
+    @Test
+    fun fireTvShowsItsGuideRightAwayWhileConnecting() {
+        rule.setThemed {
+            PairingScreen(PairingUiState(tv.copy(protocol = TvProtocol.FIRE_TV, brand = TvBrand.AMAZON), PairingStep.REQUESTING_CODE), {}, {}, {}, {}, {})
+        }
+        rule.onNodeWithText(str(R.string.firetv_title)).assertExists()
+        rule.onNodeWithText(str(R.string.pairing_title_connecting)).assertDoesNotExist()
+        rule.onNodeWithText(str(R.string.pairing_requesting_code)).assertDoesNotExist()
+        rule.onNodeWithText(str(R.string.firetv_safe)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.pairing_waiting_tv)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun acceptOnTvTvsNeverSayTheyAskForACode() {
+        rule.setThemed {
+            PairingScreen(PairingUiState(tv.copy(protocol = TvProtocol.SAMSUNG_TIZEN, brand = TvBrand.SAMSUNG), PairingStep.REQUESTING_CODE), {}, {}, {}, {}, {})
+        }
+        rule.onNodeWithText(str(R.string.pairing_connecting_to_tv)).assertExists()
+        rule.onNodeWithText(str(R.string.pairing_requesting_code)).assertDoesNotExist()
     }
 }

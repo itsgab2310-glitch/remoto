@@ -79,4 +79,20 @@ class AdbKeyTest {
         assertThat(replaced.publicKeyText).isNotEqualTo(first.publicKeyText)
         assertThat(AdbKeyStore(credentials).key().publicKeyText).isEqualTo(replaced.publicKeyText)
     }
+
+    @Test
+    fun `wiped key is not resurrected from the in-memory cache`() = runTest {
+        val credentials = InMemoryCredentialStore()
+        val store = AdbKeyStore(credentials)
+        val first = store.key()
+        assertThat(store.key()).isSameInstanceAs(first)
+
+        // The last Fire TV was forgotten: the app removed the shared scope.
+        credentials.remove(AdbKeyStore.SCOPE, AdbKeyStore.KEY_PRIVATE)
+        credentials.remove(AdbKeyStore.SCOPE, AdbKeyStore.KEY_PUBLIC)
+
+        val second = store.key()
+        assertThat(second.publicKeyText).isNotEqualTo(first.publicKeyText)
+        assertThat(credentials.get(AdbKeyStore.SCOPE, AdbKeyStore.KEY_PUBLIC)!!.decodeToString()).isEqualTo(second.publicKeyText)
+    }
 }
