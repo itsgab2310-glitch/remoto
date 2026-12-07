@@ -18,7 +18,7 @@ Remoto **non raccoglie, non invia e non vende alcun dato personale**. Non ha acc
 
 ## Comunicazioni di rete
 
-L'app comunica **solo con le TV e i dispositivi della tua rete locale** (TV, Chromecast, Fire TV, Roku) per cercarli, abbinarli e mandare i comandi. Non contatta server di Remoto né di terze parti.
+L'app comunica **solo con le TV e i dispositivi della tua rete locale** (TV, Chromecast, Fire TV, Roku, decoder Sky Q) per cercarli, abbinarli e mandare i comandi. Non contatta server di Remoto né di terze parti.
 
 Due funzioni facoltative passano da servizi del sistema Android, non dall'app:
 

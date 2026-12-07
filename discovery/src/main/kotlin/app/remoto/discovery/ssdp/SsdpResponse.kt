@@ -18,20 +18,35 @@ object SsdpTargets {
     const val ROKU_ECP = "roku:ecp"
     const val SAMSUNG_REMOTE = "urn:samsung.com:device:RemoteControlReceiver:1"
     const val LG_WEBOS = "urn:lge-com:service:webos-second-screen:1"
+    /** Sky Q main boxes and Sky Q Mini answer to this UPnP device type (NDS = the Sky Q middleware maker). */
+    const val SKY_Q_CONTROL = "urn:schemas-nds-com:device:SkyControl:2"
+    const val SKY_Q_SERVE = "urn:schemas-nds-com:device:SkyServe:2"
     const val ALL = "ssdp:all"
 
     const val MULTICAST_ADDRESS = "239.255.255.250"
     const val PORT = 1900
 
     /** Sent in this order on every search round. */
-    val SEARCH_TARGETS = listOf(SONY_SCALAR_WEB_API, ROKU_ECP, SAMSUNG_REMOTE, LG_WEBOS, ALL)
+    val SEARCH_TARGETS = listOf(SONY_SCALAR_WEB_API, ROKU_ECP, SAMSUNG_REMOTE, LG_WEBOS, SKY_Q_CONTROL, ALL)
 
     private val byTarget = mapOf(
         SONY_SCALAR_WEB_API to TvProtocol.SONY_BRAVIA,
         ROKU_ECP to TvProtocol.ROKU_ECP,
         SAMSUNG_REMOTE to TvProtocol.SAMSUNG_TIZEN,
         LG_WEBOS to TvProtocol.LG_WEBOS,
+        // Version-less so a future ":3" still matches.
+        "urn:schemas-nds-com:device:SkyControl:" to TvProtocol.SKY_Q,
+        "urn:schemas-nds-com:device:SkyServe:" to TvProtocol.SKY_Q,
     )
+
+    /** Port a protocol found over SSDP is controlled on, when it differs from the advertised LOCATION (else `null`). */
+    fun controlPortFor(protocol: TvProtocol): Int? = when (protocol) {
+        TvProtocol.SKY_Q -> SKY_Q_REMOTE_PORT
+        else -> null
+    }
+
+    /** Sky Q remote-control TCP port (the SSDP LOCATION points at the UPnP server on 49153). */
+    const val SKY_Q_REMOTE_PORT = 49160
 
     /** UPnP types whose descriptions are worth fetching for names even though they map to no protocol. */
     private val enrichmentHints = listOf("dial-multiscreen-org", "MediaRenderer")

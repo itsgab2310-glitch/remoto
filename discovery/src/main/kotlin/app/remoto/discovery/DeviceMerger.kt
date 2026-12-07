@@ -14,6 +14,7 @@ object DeviceMerger {
         TvProtocol.SAMSUNG_TIZEN,
         TvProtocol.LG_WEBOS,
         TvProtocol.ROKU_ECP,
+        TvProtocol.SKY_Q,
     )
 
     /** Hosts with only metadata records are dropped. Result is sorted by name, then host. */

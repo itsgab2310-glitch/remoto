@@ -19,11 +19,12 @@ class PairingCopyTest {
         assertThat(expectedPairingMethod(TvProtocol.SAMSUNG_TIZEN)).isEqualTo(PairingMethod.ACCEPT_ON_TV)
         assertThat(expectedPairingMethod(TvProtocol.LG_WEBOS)).isEqualTo(PairingMethod.ACCEPT_ON_TV)
         assertThat(expectedPairingMethod(TvProtocol.ROKU_ECP)).isEqualTo(PairingMethod.NONE)
+        assertThat(expectedPairingMethod(TvProtocol.SKY_Q)).isEqualTo(PairingMethod.NONE)
     }
 
     @Test
     fun `accept-on-TV and no-pairing TVs never ask for a code`() {
-        listOf(TvProtocol.FIRE_TV, TvProtocol.SAMSUNG_TIZEN, TvProtocol.LG_WEBOS, TvProtocol.ROKU_ECP).forEach { protocol ->
+        listOf(TvProtocol.FIRE_TV, TvProtocol.SAMSUNG_TIZEN, TvProtocol.LG_WEBOS, TvProtocol.ROKU_ECP, TvProtocol.SKY_Q).forEach { protocol ->
             listOf(PairingStep.CONNECTING, PairingStep.REQUESTING_CODE).forEach { step ->
                 assertThat(PairingUiState(tv(protocol), step).instructionsRes).isEqualTo(R.string.pairing_connecting_to_tv)
             }

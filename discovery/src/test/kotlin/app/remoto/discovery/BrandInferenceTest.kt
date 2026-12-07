@@ -24,12 +24,21 @@ class BrandInferenceTest {
             "AFTMM" to TvBrand.AMAZON,
             "Roku Ultra" to TvBrand.ROKU,
             "Chromecast with Google TV" to TvBrand.GOOGLE,
+            "Sky" to TvBrand.SKY,
+            "Sky Q" to TvBrand.SKY,
+            "SKYQ Mini" to TvBrand.SKY,
+            "Sky Italia" to TvBrand.SKY,
         ).forEach { (hint, brand) -> assertThat(BrandInference.fromText(listOf(hint))).isEqualTo(brand) }
     }
 
     @Test
     fun `does not match lg inside other words`() {
         assertThat(BrandInference.fromText(listOf("Elgato bulb", "Algorithm"))).isNull()
+    }
+
+    @Test
+    fun `does not match sky inside other words`() {
+        assertThat(BrandInference.fromText(listOf("Skyworth TV", "Blue skyline"))).isNull()
     }
 
     @Test
@@ -42,6 +51,7 @@ class BrandInferenceTest {
         assertThat(BrandInference.infer(listOf("Living room"), listOf(TvProtocol.ANDROID_TV_REMOTE_V2, TvProtocol.SONY_BRAVIA)))
             .isEqualTo(TvBrand.SONY)
         assertThat(BrandInference.infer(listOf("Living room"), listOf(TvProtocol.ROKU_ECP))).isEqualTo(TvBrand.ROKU)
+        assertThat(BrandInference.infer(listOf("Salotto"), listOf(TvProtocol.SKY_Q))).isEqualTo(TvBrand.SKY)
         assertThat(BrandInference.infer(listOf("Living room"), listOf(TvProtocol.ANDROID_TV_REMOTE_V2))).isEqualTo(TvBrand.OTHER)
     }
 }

@@ -22,6 +22,7 @@ import app.remoto.core.model.KnownApp
 import app.remoto.core.model.PowerState
 import app.remoto.core.model.RemoteKey
 import app.remoto.core.model.TvCapability
+import app.remoto.core.model.TvProtocol
 import app.remoto.core.model.TvController
 import app.remoto.core.model.TvDevice
 import app.remoto.core.model.TvException
@@ -108,6 +109,12 @@ data class RemoteUiState(
         }
 
     fun supports(capability: TvCapability): Boolean = capability in capabilities
+
+    /**
+     * Whether volume/mute keys reach the TV through this device. Sky Q's remote drives the TV volume over IR/CEC,
+     * so the box itself cannot change it: the remote hides the volume controls and leaves the phone keys alone.
+     */
+    val hasVolumeKeys: Boolean get() = device?.protocol != TvProtocol.SKY_Q
 }
 
 /** One-shot events from [RemoteViewModel]. */
@@ -437,7 +444,7 @@ class RemoteViewModel @Inject constructor(
     }
 
     override val acceptsVolumeKeys: Boolean
-        get() = appSettings.value.volumeKeysControlTv && uiState.value.isConnected
+        get() = appSettings.value.volumeKeysControlTv && uiState.value.isConnected && uiState.value.hasVolumeKeys
 
     override fun onVolumeKey(key: RemoteKey) = key(key)
 

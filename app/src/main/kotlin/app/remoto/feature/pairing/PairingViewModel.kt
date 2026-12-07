@@ -87,12 +87,12 @@ data class PairingUiState(
 
 /**
  * How a TV of [protocol] usually pairs, before `startPairing` says for sure: Android TV and Sony show a code,
- * Fire TV / Samsung / LG ask to accept on the TV, Roku needs nothing.
+ * Fire TV / Samsung / LG ask to accept on the TV, Roku and Sky Q need nothing.
  */
 fun expectedPairingMethod(protocol: TvProtocol): PairingMethod = when (protocol) {
     TvProtocol.ANDROID_TV_REMOTE_V2, TvProtocol.SONY_BRAVIA -> PairingMethod.CODE_ON_TV
     TvProtocol.FIRE_TV, TvProtocol.SAMSUNG_TIZEN, TvProtocol.LG_WEBOS -> PairingMethod.ACCEPT_ON_TV
-    TvProtocol.ROKU_ECP -> PairingMethod.NONE
+    TvProtocol.ROKU_ECP, TvProtocol.SKY_Q -> PairingMethod.NONE
 }
 
 /** Copy while reaching the TV: "asking for a code" only when the TV really shows one. */

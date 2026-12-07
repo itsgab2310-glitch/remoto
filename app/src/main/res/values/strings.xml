@@ -199,6 +199,8 @@
     <string name="brand_tcl" translatable="false">TCL</string>
     <string name="brand_hisense" translatable="false">Hisense</string>
     <string name="brand_xiaomi" translatable="false">Xiaomi</string>
+    <string name="brand_sky" translatable="false">Sky</string>
+    <string name="brand_sub_sky" translatable="false">Sky Q · Sky Q Mini</string>
     <plurals name="settings_saved_tvs">
         <item quantity="one">%1$d TV salvata</item>
         <item quantity="many">%1$d TV salvate</item>
@@ -456,6 +458,10 @@
     <string name="setup_roku_1">Roku acceso e sullo stesso Wi‑Fi del telefono.</string>
     <string name="setup_roku_2">Impostazioni → Sistema → Impostazioni di sistema avanzate → Controllo tramite app mobili → Accesso alla rete: «Predefinito».</string>
     <string name="setup_roku_note">Nessun codice da inserire: il Roku si collega subito.</string>
+    <string name="setup_title_sky">Prepara il tuo decoder Sky Q</string>
+    <string name="setup_sky_1">Decoder Sky Q acceso e collegato alla stessa rete del telefono (cavo o Wi‑Fi).</string>
+    <string name="setup_sky_2">Nessun codice da inserire: Remoto si collega subito.</string>
+    <string name="setup_sky_note">Funziona con Sky Q (anche Sky Q Mini). Sky Stream e Sky Glass non si possono comandare in rete: Sky non lo permette. Il volume resta sul telecomando della TV.</string>
     <!-- Phase 6: system surfaces (tiles, widget, notification remote, launcher shortcuts) -->
     <string name="quick_tile_power">TV</string>
     <string name="quick_tile_mute">Muto</string>

@@ -8,6 +8,7 @@ import app.remoto.protocol.bravia.BraviaControllerFactory
 import app.remoto.protocol.lg.LgWebOsControllerFactory
 import app.remoto.protocol.roku.RokuControllerFactory
 import app.remoto.protocol.samsung.SamsungControllerFactory
+import app.remoto.protocol.skyq.SkyQControllerFactory
 import app.remoto.protocol.firetv.FireTvControllerFactory
 import dagger.Binds
 import dagger.MapKey
@@ -62,6 +63,11 @@ abstract class ControllerModule {
     @IntoMap
     @TvProtocolKey(TvProtocol.ROKU_ECP)
     abstract fun roku(factory: RokuControllerFactory): TvControllerFactory
+
+    @Binds
+    @IntoMap
+    @TvProtocolKey(TvProtocol.SKY_Q)
+    abstract fun skyQ(factory: SkyQControllerFactory): TvControllerFactory
 
     companion object {
         @Provides

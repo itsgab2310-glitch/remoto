@@ -17,8 +17,8 @@ android {
         applicationId = "app.remoto"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.4.2"
+        versionCode = 9
+        versionName = "0.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -85,6 +85,7 @@ dependencies {
     implementation(project(":protocol:samsung"))
     implementation(project(":protocol:lg"))
     implementation(project(":protocol:roku"))
+    implementation(project(":protocol:skyq"))
 
     implementation(libs.androidx.core.ktx)
     implementation("androidx.core:core-splashscreen:1.2.0")

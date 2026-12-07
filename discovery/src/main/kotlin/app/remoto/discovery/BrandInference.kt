@@ -17,6 +17,7 @@ object BrandInference {
         TvBrand.XIAOMI to "xiaomi|redmi|\\bmi ?box\\b|\\bmi tv\\b",
         TvBrand.AMAZON to "amazon|fire ?tv|^aft",
         TvBrand.ROKU to "roku",
+        TvBrand.SKY to "^sky\\b|\\bsky ?q\\b|\\bsky (uk|italia|deutschland)\\b",
         TvBrand.GOOGLE to "google|chromecast",
     ).map { (brand, pattern) -> brand to Regex(pattern, RegexOption.IGNORE_CASE) }
 
@@ -26,6 +27,7 @@ object BrandInference {
         TvProtocol.LG_WEBOS to TvBrand.LG,
         TvProtocol.ROKU_ECP to TvBrand.ROKU,
         TvProtocol.FIRE_TV to TvBrand.AMAZON,
+        TvProtocol.SKY_Q to TvBrand.SKY,
     )
 
     /** First brand matched in [hints] (checked in order), else `null`. */

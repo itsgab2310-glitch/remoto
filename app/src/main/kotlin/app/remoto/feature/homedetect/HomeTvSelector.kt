@@ -61,6 +61,7 @@ object HomeTvSelector {
         TvProtocol.SAMSUNG_TIZEN -> 8001
         TvProtocol.LG_WEBOS -> 3000
         TvProtocol.ROKU_ECP -> 8060
+        TvProtocol.SKY_Q -> 49160
     }
 
     /**

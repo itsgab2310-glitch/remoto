@@ -509,6 +509,11 @@ private fun RockerRow(state: RemoteUiState, onKey: (RemoteKey, Boolean) -> Unit)
     }
     val muted = volume?.muted == true
     val mutedLabel = stringResource(R.string.remote_muted)
+    if (!state.hasVolumeKeys) {
+        // e.g. Sky Q: volume belongs to the TV's own remote, so only the channel rocker is shown.
+        channelRocker(Modifier.fillMaxWidth().heightIn(min = 128.dp))
+        return
+    }
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val first = if (state.leftHandedMode) channelRocker else volumeRocker
         val last = if (state.leftHandedMode) volumeRocker else channelRocker

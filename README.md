@@ -10,8 +10,9 @@ Remoto trasforma il telefono Android nel telecomando della TV. È **gratuita, se
 | LG (webOS) | SSAP su WebSocket | «Accetta» sulla TV |
 | Amazon Fire TV (Fire OS) | ADB in rete | «Consenti sempre» sulla TV (con *Debug ADB* attivo) |
 | Roku | ECP (HTTP) | Nessuno |
+| Sky Q (anche Sky Q Mini) | Protocollo Sky Q **non ufficiale** (TCP 49160 + REST locale 9006) | Nessuno |
 
-Non supportati: Chromecast senza telecomando (solo *cast*), Fire TV con Vega OS, telecomando a infrarossi.
+Non supportati: Chromecast senza telecomando (solo *cast*), Fire TV con Vega OS, Sky Stream e Sky Glass (Sky non permette il controllo in rete), telecomando a infrarossi. Su Sky Q il volume resta sul telecomando della TV e non si avviano app né si scrive testo: Sky non offre un modo per farlo in rete.
 
 ## Funzioni
 
@@ -27,7 +28,7 @@ Non supportati: Chromecast senza telecomando (solo *cast*), Fire TV con Vega OS,
 ## Come funziona il collegamento telefono ↔ TV
 
 1. **Stessa rete.** Telefono e TV devono essere collegati allo stesso router. I comandi viaggiano solo nella rete di casa, mai su internet.
-2. **Ricerca.** L'app interroga la rete con mDNS (`_androidtvremote2._tcp`, `_googlecast._tcp`, `_amzn-wplay._tcp`) e con SSDP (Sony, Samsung, LG, Roku). Le TV rispondono con nome, modello e indirizzo. In alternativa si inserisce l'IP: l'app prova le porte tipiche di ogni marca.
+2. **Ricerca.** L'app interroga la rete con mDNS (`_androidtvremote2._tcp`, `_googlecast._tcp`, `_amzn-wplay._tcp`) e con SSDP (Sony, Samsung, LG, Roku, Sky Q). Le TV rispondono con nome, modello e indirizzo. In alternativa si inserisce l'IP: l'app prova le porte tipiche di ogni marca.
 3. **Abbinamento (una volta).** La TV deve fidarsi del telefono: si usa un codice, una conferma sulla TV oppure una chiave ADB, a seconda della marca. Il risultato è una credenziale (certificato client, token, chiave), salvata **cifrata con il Keystore di Android** e mai inclusa nei backup. Il backup automatico di Android è disattivato: dopo una disinstallazione non resta nulla; solo un file esportato dall'app può ripristinare i dati.
 4. **Uso.** A ogni sessione l'app apre un canale verso la TV: TLS + protobuf, WebSocket, HTTP o ADB a seconda della marca. Ogni tasto diventa un piccolo messaggio. La TV risponde con stato di accensione e volume.
 5. **Riconnessione.** Se la connessione cade, l'app riprova con attese crescenti (da 1 a 30 s) e si ricollega da sola quando torna la rete. Dopo 30 s in background chiude il canale per risparmiare batteria.
@@ -48,6 +49,7 @@ protocol/samsung/    Samsung Tizen (WebSocket)
 protocol/lg/         LG webOS (SSAP)
 protocol/firetv/     Fire TV (client ADB proprio, shell persistente, sendevent)
 protocol/roku/       Roku ECP (HTTP + XML)
+protocol/skyq/       Sky Q, non ufficiale (tasti su TCP 49160, stato via REST su 9006)
 ```
 
 Stack: Kotlin, Jetpack Compose + Material 3, Hilt, Coroutines/Flow, Room, DataStore, WorkManager, Glance. `minSdk` 26, `targetSdk` 36.
@@ -59,7 +61,7 @@ Tutti i moduli `protocol/*` e `core/model`, `core/connection` sono **Kotlin JVM 
 1. Crea un modulo `protocol/<marca>` (copia `build.gradle.kts` da `protocol/roku`) e aggiungilo a `settings.gradle.kts`.
 2. Aggiungi il valore a `TvProtocol` in `core/model`.
 3. Implementa `TvController` (connessione, `startPairing`/`finishPairing`, `sendKey`, `sendText`, `launchApp`, eventuale volume e stato di accensione) e una `TvControllerFactory` con `@Inject constructor`.
-4. Scrivi i test contro una finta TV (vedi `FakeSonyTv`, `FakeSamsungTv`, `FakeRoku`).
+4. Scrivi i test contro una finta TV (vedi `FakeSonyTv`, `FakeSamsungTv`, `FakeRoku`, `FakeSkyQ`).
 5. In `app`: aggiungi la dipendenza in `app/build.gradle.kts` e una riga `@Binds @IntoMap @TvProtocolKey(...)` in `di/ControllerModule.kt`.
 6. Per la scelta della marca: aggiungi la voce in `feature/brand/BrandChoice.kt` con la sua lista di configurazione e, se serve, il tipo di servizio da cercare in `discovery`.
 

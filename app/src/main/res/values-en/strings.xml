@@ -429,6 +429,10 @@
     <string name="setup_roku_1">Roku on and on the same Wi‑Fi as your phone.</string>
     <string name="setup_roku_2">Settings → System → Advanced system settings → Control by mobile apps → Network access: “Default”.</string>
     <string name="setup_roku_note">No code needed: the Roku connects right away.</string>
+    <string name="setup_title_sky">Get your Sky Q box ready</string>
+    <string name="setup_sky_1">Sky Q box on and connected to the same network as your phone (cable or Wi‑Fi).</string>
+    <string name="setup_sky_2">No code needed: Remoto connects right away.</string>
+    <string name="setup_sky_note">Works with Sky Q (Sky Q Mini too). Sky Stream and Sky Glass can\'t be controlled over the network: Sky doesn\'t allow it. Volume stays on your TV\'s remote.</string>
     <!-- Phase 6: system surfaces (tiles, widget, notification remote, launcher shortcuts) -->
     <string name="quick_tile_power">TV</string>
     <string name="quick_tile_mute">Mute</string>

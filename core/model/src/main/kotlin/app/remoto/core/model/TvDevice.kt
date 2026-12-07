@@ -8,9 +8,11 @@ enum class TvProtocol {
     ROKU_ECP,
     SONY_BRAVIA,
     FIRE_TV,
+    /** Sky Q satellite/IPTV boxes (Sky Italia, UK…): unofficial remote protocol on TCP 49160. */
+    SKY_Q,
 }
 
-enum class TvBrand { SAMSUNG, LG, SONY, ROKU, AMAZON, GOOGLE, PHILIPS, TCL, HISENSE, XIAOMI, OTHER }
+enum class TvBrand { SAMSUNG, LG, SONY, ROKU, AMAZON, GOOGLE, PHILIPS, TCL, HISENSE, XIAOMI, SKY, OTHER }
 
 /** A TV the user has saved (persisted in Room by `core:data`). */
 data class TvDevice(

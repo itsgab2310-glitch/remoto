@@ -35,7 +35,7 @@ class BrandFilterTest {
     fun `every brand is available, none is coming soon`() {
         assertThat(BrandChoice.comingSoon).isEmpty()
         assertThat(BrandChoice.supported).containsExactly(
-            BrandChoice.SONY, BrandChoice.SAMSUNG, BrandChoice.LG, BrandChoice.GOOGLE, BrandChoice.FIRE_TV,
+            BrandChoice.SONY, BrandChoice.SAMSUNG, BrandChoice.LG, BrandChoice.SKY, BrandChoice.GOOGLE, BrandChoice.FIRE_TV,
             BrandChoice.ROKU, BrandChoice.PHILIPS, BrandChoice.TCL, BrandChoice.HISENSE, BrandChoice.XIAOMI,
         ).inOrder()
         assertThat(BrandChoice.OTHER.available).isTrue()
@@ -59,6 +59,18 @@ class BrandFilterTest {
     fun `secondary protocols count as a match`() {
         val result = BrandFilter.split(BrandChoice.SONY, listOf(tv("x", TvProtocol.FIRE_TV, TvBrand.OTHER, listOf(TvProtocol.SONY_BRAVIA))))
         assertThat(result.matching).hasSize(1)
+    }
+
+    @Test
+    fun `sky only matches Sky Q boxes and lists them first`() {
+        assertThat(BrandChoice.SKY.protocols).containsExactly(TvProtocol.SKY_Q)
+        assertThat(BrandChoice.SKY.setup).isEqualTo(SetupKind.SKY)
+        val skyQ = tv("skyq", TvProtocol.SKY_Q, TvBrand.SKY)
+        val unbranded = tv("box", TvProtocol.SKY_Q, TvBrand.OTHER)
+        val result = BrandFilter.split(BrandChoice.SKY, listOf(tcl, unbranded, sony, skyQ))
+        assertThat(result.matching).containsExactly(skyQ, unbranded).inOrder()
+        assertThat(result.others).containsExactly(tcl, sony).inOrder()
+        assertThat(BrandChoice.supported.indexOf(BrandChoice.SKY)).isEqualTo(BrandChoice.supported.indexOf(BrandChoice.LG) + 1)
     }
 
     @Test

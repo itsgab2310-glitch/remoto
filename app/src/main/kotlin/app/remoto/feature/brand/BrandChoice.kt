@@ -5,7 +5,7 @@ import app.remoto.core.model.TvBrand
 import app.remoto.core.model.TvProtocol
 
 /** Which one-time setup checklist a brand needs before scanning. */
-enum class SetupKind { SONY, GOOGLE_TV, FIRE_TV, SAMSUNG, LG, ROKU, GENERIC }
+enum class SetupKind { SONY, GOOGLE_TV, FIRE_TV, SAMSUNG, LG, ROKU, SKY, GENERIC }
 
 /**
  * A tile of the "Che TV hai?" picker.
@@ -24,6 +24,7 @@ enum class BrandChoice(
     SONY(setOf(TvProtocol.ANDROID_TV_REMOTE_V2, TvProtocol.SONY_BRAVIA), setOf(TvBrand.SONY), SetupKind.SONY),
     SAMSUNG(setOf(TvProtocol.SAMSUNG_TIZEN), setOf(TvBrand.SAMSUNG), SetupKind.SAMSUNG),
     LG(setOf(TvProtocol.LG_WEBOS), setOf(TvBrand.LG), SetupKind.LG),
+    SKY(setOf(TvProtocol.SKY_Q), setOf(TvBrand.SKY), SetupKind.SKY),
     GOOGLE(setOf(TvProtocol.ANDROID_TV_REMOTE_V2), setOf(TvBrand.GOOGLE), SetupKind.GOOGLE_TV),
     FIRE_TV(setOf(TvProtocol.FIRE_TV), setOf(TvBrand.AMAZON), SetupKind.FIRE_TV),
     ROKU(setOf(TvProtocol.ROKU_ECP), setOf(TvBrand.ROKU), SetupKind.ROKU),
