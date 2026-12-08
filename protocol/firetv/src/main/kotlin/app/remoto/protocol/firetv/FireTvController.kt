@@ -70,6 +70,10 @@ import kotlin.time.Duration.Companion.seconds
  * ASCII; accents are stripped) and how it is quoted. **Apps** start through their launcher activity, trying
  * Fire-TV-specific package names first, on a one-shot shell once the persistent shell has run what was queued before.
  *
+ * **Pointer** (for web browsers): a real mouse device written with `sendevent` when one exists, otherwise a virtual
+ * cursor tracked here with `input mouse tap` clicks and no visible cursor; moves are coalesced to one command per
+ * `pointerInterval` (120 ms). See [PointerCommands] and [PointerPath].
+ *
  * **Power state** comes from `dumpsys power`, polled every `pollInterval` (10 s) while connected and shortly after
  * power keys. Volume is not readable: Fire TV forwards volume keys to the TV/soundbar over HDMI-CEC or IR.
  */
@@ -81,6 +85,11 @@ class FireTvController internal constructor(
     private val ioDispatcher: CoroutineDispatcher,
 ) : TvController {
 
+    /**
+     * No [TvCapability.POINTER]: without a physical mouse Fire OS draws no cursor for injected events, so a
+     * "pointer mode" would click blind. [movePointer]/[pointerClick]/[scroll] still work (a real mouse device is used
+     * when one is attached) for callers that ask explicitly, but the UI offers arrow navigation instead.
+     */
     override val capabilities: Set<TvCapability> = setOf(
         TvCapability.KEYS,
         TvCapability.TEXT_INPUT,
@@ -216,6 +225,22 @@ class FireTvController internal constructor(
         activeSession().run(Request.Lines(commands))
     }
 
+    /** Relative cursor move, coalesced (see [PointerPath]); without a mouse device the cursor is not visible. */
+    override suspend fun movePointer(dx: Int, dy: Int) {
+        if (dx == 0 && dy == 0) return
+        activeSession().pointerMove(dx, dy)
+    }
+
+    override suspend fun pointerClick() = activeSession().pointerClick()
+
+    override suspend fun scroll(dx: Int, dy: Int) {
+        if (dx == 0 && dy == 0) return
+        activeSession().pointerScroll(dx, dy)
+    }
+
+    /** Diagnostic: how pointer events are sent on the current session (`null` until the first pointer use). */
+    internal suspend fun pointerPath(): PointerPath? = session?.currentPointerPath()
+
     /** Throws [TvError.Protocol] when none of the app's known Fire TV packages is installed. */
     override suspend fun launchApp(app: KnownApp) {
         val output = activeSession().run(Request.Shell(ShellCommands.launchApp(app.fireTvPackages)))
@@ -348,11 +373,80 @@ class FireTvController internal constructor(
         /** Raw keys held down (DOWN sent, UP not yet), with the device they were pressed on. */
         private val held = java.util.concurrent.ConcurrentHashMap<RemoteKey, Pair<String, Int>>()
 
+        private val pointerMoves = MoveCoalescer(config.pointerInterval.inWholeMilliseconds)
+        private val pointerSignal = Channel<Unit>(Channel.CONFLATED)
+        private val pointerLock = Mutex()
+        private val moveLock = Mutex()
+        @Volatile private var pointerPath: PointerPath? = null
+
         fun start() {
             sessionScope.launch { prepareInput() }
             sessionScope.launch { processRequests() }
             sessionScope.launch { pollPower() }
+            sessionScope.launch { flushPointerMoves() }
         }
+
+        // ---- pointer ----
+
+        fun currentPointerPath(): PointerPath? = pointerPath
+
+        fun pointerMove(dx: Int, dy: Int) {
+            pointerMoves.add(dx, dy)
+            pointerSignal.trySend(Unit)
+        }
+
+        suspend fun pointerClick() {
+            flushMoves()
+            val line = when (val path = pointerPath()) {
+                is PointerPath.RawMouse -> PointerCommands.rawClick(path.device)
+                is PointerPath.Injected -> PointerCommands.injectedTap(path.cursor.x, path.cursor.y)
+            }
+            run(Request.Lines(listOf(line)))
+        }
+
+        suspend fun pointerScroll(dx: Int, dy: Int) {
+            flushMoves()
+            val line = when (val path = pointerPath()) {
+                is PointerPath.RawMouse -> PointerCommands.rawScroll(path.device, dx, dy)
+                is PointerPath.Injected -> PointerCommands.injectedScroll(path.cursor, dx, dy)
+            } ?: return
+            run(Request.Lines(listOf(line)))
+        }
+
+        /** Sends the coalesced moves, at most one command per `pointerInterval`. */
+        private suspend fun flushPointerMoves() {
+            for (signal in pointerSignal) {
+                delay(pointerMoves.waitBeforeFlush(now()))
+                try {
+                    flushMoves()
+                } catch (e: TvException) {
+                    // A failed move is not worth an error: the next one retries.
+                }
+            }
+        }
+
+        private suspend fun flushMoves() = moveLock.withLock {
+            val (dx, dy) = pointerMoves.take(now()) ?: return@withLock
+            when (val path = pointerPath()) {
+                is PointerPath.RawMouse -> run(Request.Lines(listOf(PointerCommands.rawMove(path.device, dx, dy))))
+                is PointerPath.Injected -> path.cursor.moveBy(dx, dy)
+            }
+        }
+
+        /** Chosen on first use: a writable mouse device, else a virtual cursor over the `wm size` screen. */
+        private suspend fun pointerPath(): PointerPath = pointerLock.withLock {
+            pointerPath?.let { return it }
+            val mouse = PointerCommands.findMouse(Getevent.parse(runProbe(Getevent.COMMAND)))
+            val path = if (mouse != null && PointerCommands.WRITABLE_MARKER in runProbe(PointerCommands.writableProbe(mouse.path))) {
+                PointerPath.RawMouse(mouse.path)
+            } else {
+                val (width, height) = PointerCommands.parseScreenSize(runProbe(PointerCommands.SCREEN_SIZE)) ?: DEFAULT_SCREEN
+                PointerPath.Injected(VirtualCursor(width, height))
+            }
+            path.also { pointerPath = it }
+        }
+
+        private fun now() = System.nanoTime() / 1_000_000
 
         /** Queues [request] and waits for its output. */
         suspend fun run(request: Request): String {
@@ -385,6 +479,7 @@ class FireTvController internal constructor(
 
         fun close() {
             requests.close()
+            pointerSignal.close()
             job.cancel()
             shell.close()
             adb.close()
@@ -560,6 +655,7 @@ class FireTvController internal constructor(
         /** [TvError.Protocol] detail: adbd demanded TLS, which this client does not speak. */
         const val ERROR_ADB_TLS = "adb_tls_unsupported"
 
+        private val DEFAULT_SCREEN = 1920 to 1080
         private const val MAX_KEY_BATCH = 20
         private const val MAX_REPROBES = 5
         private val REPROBE_DELAY = 1.seconds
@@ -581,4 +677,6 @@ internal data class FireTvConfig(
     val probeWait: Duration = 3.seconds,
     /** How long an app launch waits for the persistent shell to run what was queued before it. */
     val syncTimeout: Duration = 3.seconds,
+    /** At most one pointer move command per this interval (`input`/`sendevent` are slow on Fire OS). */
+    val pointerInterval: Duration = 120.milliseconds,
 )

@@ -25,4 +25,6 @@ enum class TvCapability {
     VOLUME_STATE,
     POWER_STATE,
     POWER_ON_OVER_NETWORK,
+    /** A mouse-like cursor (e.g. for the TV's web browser): [TvController.movePointer], `pointerClick`, `scroll`. */
+    POINTER,
 }

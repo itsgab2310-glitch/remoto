@@ -91,6 +91,7 @@ class SamsungControllerTest {
         pollInterval = pollInterval,
         powerRefreshDelay = 50.milliseconds,
         appListTimeout = 500.milliseconds,
+        clock = { 1_700_000_000_123L },
     )
 
     private fun controller(port: Int? = secure.port, config: SamsungConfig = config()): SamsungController {
@@ -144,7 +145,7 @@ class SamsungControllerTest {
         assertThat(SamsungController.DEFAULT_PORT).isEqualTo(8002)
         val controller = factory.create(TvDevice("x", "TV", "10.0.0.2", TvProtocol.SAMSUNG_TIZEN))
         assertThat(controller.capabilities).containsExactly(
-            TvCapability.KEYS, TvCapability.TEXT_INPUT, TvCapability.APP_LAUNCH, TvCapability.POWER_STATE,
+            TvCapability.KEYS, TvCapability.TEXT_INPUT, TvCapability.APP_LAUNCH, TvCapability.POWER_STATE, TvCapability.POINTER,
         )
         assertThat(controller.volume.value).isNull()
         assertThat(controller.connectionState.value).isEqualTo(ConnectionState.Disconnected)
@@ -366,6 +367,28 @@ class SamsungControllerTest {
         val first = tv.messagesWithMethod("ms.remote.control").first()["params"]!!.jsonObject
         assertThat(first["Option"]!!.jsonPrimitive.content).isEqualTo("false")
         assertThat(first["TypeOfRemote"]!!.jsonPrimitive.content).isEqualTo("SendRemoteKey")
+    }
+
+    @Test
+    fun `pointer mode - ProcessMouseDevice move and left click, scroll via channel keys`() = test {
+        val controller = connected()
+        assertThat(controller.capabilities).contains(TvCapability.POINTER)
+        controller.movePointer(15, -4)
+        controller.movePointer(0, 0) // ignored
+        controller.pointerClick()
+        controller.scroll(0, 2)
+        controller.scroll(0, -1)
+        eventually { tv.messagesWithMethod("ms.remote.control").size == 4 }
+        val mouse = tv.messagesWithMethod("ms.remote.control").map { it["params"]!!.jsonObject }
+            .filter { it["TypeOfRemote"]!!.jsonPrimitive.content == "ProcessMouseDevice" }
+        assertThat(mouse).hasSize(2)
+        assertThat(mouse[0]["Cmd"]!!.jsonPrimitive.content).isEqualTo("Move")
+        val position = mouse[0]["Position"]!!.jsonObject
+        assertThat(position["x"]!!.jsonPrimitive.content).isEqualTo("15")
+        assertThat(position["y"]!!.jsonPrimitive.content).isEqualTo("-4")
+        assertThat(position["Time"]!!.jsonPrimitive.content).isEqualTo("1700000000123")
+        assertThat(mouse[1]["Cmd"]!!.jsonPrimitive.content).isEqualTo("LeftClick")
+        assertThat(tv.keyMessages().map { it["DataOfCmd"]!!.jsonPrimitive.content }).containsExactly("KEY_CHDOWN", "KEY_CHUP").inOrder()
     }
 
     @Test

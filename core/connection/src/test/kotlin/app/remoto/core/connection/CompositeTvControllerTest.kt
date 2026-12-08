@@ -160,4 +160,20 @@ class CompositeTvControllerTest {
     fun `controllers exposes primary first then secondaries`() = runTest {
         assertThat(composite().controllers).containsExactly(primary, bravia).inOrder()
     }
+
+    @Test
+    fun `pointer is unsupported when no part has it, delegated when one does`() = runTest {
+        val tv = composite()
+        tv.connect()
+        val error = runCatching { tv.movePointer(3, 4) }.exceptionOrNull() as TvException
+        assertThat(error.error).isEqualTo(TvError.Unsupported(TvCapability.POINTER))
+
+        val pointerTv = FakeTvController(device(TvProtocol.LG_WEBOS), setOf(TvCapability.KEYS, TvCapability.POINTER))
+        val withPointer = CompositeTvController(primary, listOf(pointerTv), backgroundScope)
+        withPointer.connect()
+        withPointer.movePointer(3, 4)
+        withPointer.scroll(0, -2)
+        withPointer.pointerClick()
+        assertThat(pointerTv.pointer).containsExactly("move 3 4", "scroll 0 -2", "click").inOrder()
+    }
 }

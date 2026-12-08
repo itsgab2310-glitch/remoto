@@ -43,6 +43,24 @@ interface TvController {
         throw TvException(TvError.Unsupported(TvCapability.VOLUME_SET))
     }
 
+    /**
+     * Moves the TV's mouse cursor by ([dx], [dy]) pixels, relative (positive = right / down). Needs
+     * [TvCapability.POINTER]; callers should coalesce moves (some adapters are slow).
+     */
+    suspend fun movePointer(dx: Int, dy: Int) {
+        throw TvException(TvError.Unsupported(TvCapability.POINTER))
+    }
+
+    /** Left click where the cursor is. Needs [TvCapability.POINTER]. */
+    suspend fun pointerClick() {
+        throw TvException(TvError.Unsupported(TvCapability.POINTER))
+    }
+
+    /** Scrolls the content under the cursor (positive [dy] = down). Needs [TvCapability.POINTER]. */
+    suspend fun scroll(dx: Int, dy: Int) {
+        throw TvException(TvError.Unsupported(TvCapability.POINTER))
+    }
+
     /** Best-effort power on via the protocol itself (Wake-on-LAN is handled separately). */
     suspend fun powerOn() = sendKey(RemoteKey.POWER_ON)
 }

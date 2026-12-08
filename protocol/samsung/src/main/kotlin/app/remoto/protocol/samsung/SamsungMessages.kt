@@ -41,6 +41,32 @@ internal object SamsungMessages {
         }
     }.toString()
 
+    /**
+     * Relative mouse move of the Tizen "ProcessMouseDevice" remote (as in samsungctl / SmartThings' virtual mouse):
+     * `Position {x, y, Time}`, `Time` = sender clock in ms as a string. Best-effort: some models ignore it.
+     */
+    fun mouseMove(dx: Int, dy: Int, timeMs: Long): String = buildJsonObject {
+        put("method", "ms.remote.control")
+        putJsonObject("params") {
+            put("Cmd", "Move")
+            putJsonObject("Position") {
+                put("x", dx)
+                put("y", dy)
+                put("Time", timeMs.toString())
+            }
+            put("TypeOfRemote", "ProcessMouseDevice")
+        }
+    }.toString()
+
+    /** Left click of the "ProcessMouseDevice" remote. */
+    fun mouseLeftClick(): String = buildJsonObject {
+        put("method", "ms.remote.control")
+        putJsonObject("params") {
+            put("Cmd", "LeftClick")
+            put("TypeOfRemote", "ProcessMouseDevice")
+        }
+    }.toString()
+
     fun text(text: String): String = buildJsonObject {
         put("method", "ms.remote.control")
         putJsonObject("params") {

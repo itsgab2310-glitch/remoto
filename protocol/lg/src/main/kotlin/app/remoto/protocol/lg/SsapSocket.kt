@@ -282,12 +282,24 @@ internal class SsapSocket(url: String) : Socket(url) {
     }
 }
 
-/** The "pointer input" socket: plain-text frames such as `type:button\nname:UP\n\n`. */
+/**
+ * The "pointer input" socket: plain-text frames such as `type:button\nname:UP\n\n`. The same socket moves the
+ * webOS "Magic Remote" cursor (`type:move`), clicks (`type:click`) and scrolls (`type:scroll`), as done by lgtv2 /
+ * PyWebOSTV / aiowebostv.
+ */
 internal class PointerSocket(url: String) : Socket(url) {
     fun button(name: String): Boolean = send(buttonFrame(name))
 
     companion object {
         fun buttonFrame(name: String) = "type:button\nname:$name\n\n"
+
+        /** Relative cursor move in TV pixels; `down:0` = no button held. */
+        fun moveFrame(dx: Int, dy: Int) = "type:move\ndx:$dx\ndy:$dy\ndown:0\n\n"
+
+        const val CLICK_FRAME = "type:click\n\n"
+
+        /** Wheel scroll; positive `dy` scrolls the page down. */
+        fun scrollFrame(dx: Int, dy: Int) = "type:scroll\ndx:$dx\ndy:$dy\n\n"
     }
 }
 

@@ -63,6 +63,8 @@ internal data class SamsungConfig(
     val powerRefreshDelay: Duration = 2.seconds,
     /** How long to wait for the TV's installed-app list. */
     val appListTimeout: Duration = 3.seconds,
+    /** Clock for the `Time` field of mouse moves (epoch ms). */
+    val clock: () -> Long = System::currentTimeMillis,
 )
 
 /**
@@ -105,6 +107,7 @@ class SamsungController internal constructor(
         TvCapability.TEXT_INPUT,
         TvCapability.APP_LAUNCH,
         TvCapability.POWER_STATE,
+        TvCapability.POINTER,
     )
 
     private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
@@ -273,6 +276,31 @@ class SamsungController internal constructor(
     override suspend fun sendText(text: String) {
         if (text.isEmpty()) return
         activeSession().send(SamsungMessages.text(text))
+    }
+
+    /**
+     * Moves the Tizen mouse cursor (`ProcessMouseDevice` / `Move`, relative). **Best-effort**: the message is the
+     * one used by the open-source Samsung remotes, but not every model/firmware shows the cursor (the TV gives no
+     * reply either way). Works in the Tizen web browser on the models that support a USB/BT mouse.
+     */
+    override suspend fun movePointer(dx: Int, dy: Int) {
+        if (dx == 0 && dy == 0) return
+        activeSession().send(SamsungMessages.mouseMove(dx, dy, config.clock()))
+    }
+
+    /** Left click (`ProcessMouseDevice` / `LeftClick`); best-effort like [movePointer]. */
+    override suspend fun pointerClick() {
+        activeSession().send(SamsungMessages.mouseLeftClick())
+    }
+
+    /**
+     * Tizen's mouse channel has no wheel: scrolling is approximated with the channel keys, which page the Tizen
+     * browser up / down (one key per call; horizontal scroll is ignored). Unverified on real hardware.
+     */
+    override suspend fun scroll(dx: Int, dy: Int) {
+        if (dy == 0) return
+        val code = if (dy > 0) "KEY_CHDOWN" else "KEY_CHUP"
+        activeSession().send(SamsungMessages.key(code, KeyAction.PRESS))
     }
 
     /** Throws [TvError.Protocol] when the TV reports the app as not installed (or it cannot be launched here). */

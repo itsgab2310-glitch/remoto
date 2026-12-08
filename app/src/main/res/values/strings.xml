@@ -505,4 +505,22 @@
     <string name="shortcut_voice_long">Parla alla TV</string>
     <string name="shortcut_disabled">Scorciatoia non più disponibile</string>
     <string name="shortcut_scene_long">Scena: %1$s</string>
+    <string name="keypad_open">Tastierino numerico</string>
+    <string name="keypad_short">123</string>
+    <string name="keypad_empty">Digita un numero</string>
+    <string name="keypad_typed">Numero digitato: %1$s</string>
+    <string name="keypad_ok_go">OK e chiudi</string>
+    <string name="touchpad_mode">Modalità touchpad</string>
+    <string name="touchpad_mode_arrows">Frecce</string>
+    <string name="touchpad_mode_pointer">Puntatore</string>
+    <string name="touchpad_pointer_unsupported">Il puntatore per il browser non è supportato da questa TV: usa le frecce.</string>
+    <string name="touchpad_pointer_hint">Trascina per muovere il cursore · tocca per cliccare · due dita per scorrere, pizzica per il volume</string>
+    <string name="touchpad_pointer_description">Touchpad in modalità puntatore: trascina per muovere il cursore, tocca per cliccare</string>
+    <string name="pointer_click">Clic</string>
+    <string name="pointer_move_up">Cursore in alto</string>
+    <string name="pointer_move_down">Cursore in basso</string>
+    <string name="pointer_move_left">Cursore a sinistra</string>
+    <string name="pointer_move_right">Cursore a destra</string>
+    <string name="pointer_scroll_up">Scorri la pagina su</string>
+    <string name="pointer_scroll_down">Scorri la pagina giù</string>
 </resources>

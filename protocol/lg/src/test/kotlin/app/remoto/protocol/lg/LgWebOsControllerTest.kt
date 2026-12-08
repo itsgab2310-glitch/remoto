@@ -128,7 +128,7 @@ class LgWebOsControllerTest {
         assertThat(factory.protocol).isEqualTo(TvProtocol.LG_WEBOS)
         assertThat(controller().capabilities).containsExactly(
             TvCapability.KEYS, TvCapability.TEXT_INPUT, TvCapability.APP_LAUNCH,
-            TvCapability.VOLUME_SET, TvCapability.VOLUME_STATE, TvCapability.POWER_STATE,
+            TvCapability.VOLUME_SET, TvCapability.VOLUME_STATE, TvCapability.POWER_STATE, TvCapability.POINTER,
         )
     }
 
@@ -461,6 +461,24 @@ class LgWebOsControllerTest {
         eventually {
             assertThat(tv.pointerFrames).containsExactly(
                 frame("UP"), frame("DOWN"), frame("LEFT"), frame("RIGHT"), frame("ENTER"), frame("BACK"), frame("HOME"), frame("UP"),
+            ).inOrder()
+        }
+        assertThat(tv.requestsTo(Ssap.POINTER_SOCKET)).hasSize(1)
+    }
+
+    @Test
+    fun `pointer mode - move, scroll and click frames on the pointer socket`() = test {
+        val c = connected()
+        assertThat(c.capabilities).contains(TvCapability.POINTER)
+        c.movePointer(12, -7)
+        c.movePointer(0, 0) // ignored
+        c.scroll(0, 3)
+        c.pointerClick()
+        eventually {
+            assertThat(tv.pointerFrames).containsExactly(
+                "type:move\ndx:12\ndy:-7\ndown:0\n\n",
+                "type:scroll\ndx:0\ndy:3\n\n",
+                "type:click\n\n",
             ).inOrder()
         }
         assertThat(tv.requestsTo(Ssap.POINTER_SOCKET)).hasSize(1)

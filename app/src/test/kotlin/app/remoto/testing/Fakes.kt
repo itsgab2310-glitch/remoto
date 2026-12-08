@@ -122,6 +122,27 @@ class FakeTvController(
         check()
         powerOnCalls++
     }
+
+    /** Pointer calls as "move dx dy" / "scroll dx dy" / "click" (only with [TvCapability.POINTER]). */
+    val pointer = mutableListOf<String>()
+
+    override suspend fun movePointer(dx: Int, dy: Int) {
+        if (TvCapability.POINTER !in capabilities) return super.movePointer(dx, dy)
+        check()
+        pointer += "move $dx $dy"
+    }
+
+    override suspend fun pointerClick() {
+        if (TvCapability.POINTER !in capabilities) return super.pointerClick()
+        check()
+        pointer += "click"
+    }
+
+    override suspend fun scroll(dx: Int, dy: Int) {
+        if (TvCapability.POINTER !in capabilities) return super.scroll(dx, dy)
+        check()
+        pointer += "scroll $dx $dy"
+    }
 }
 
 class FakeFactory(
@@ -308,6 +329,7 @@ fun TestScope.remoteViewModel(
     detector: app.remoto.feature.homedetect.HomeTvDetector = homeTvDetector(repository),
     sleepScheduler: FakeSleepScheduler = FakeSleepScheduler(),
     dataStore: FakePreferencesDataStore = FakePreferencesDataStore(),
+    touchpadModes: app.remoto.feature.remote.TouchpadModeMemory = app.remoto.feature.remote.TouchpadModeMemory(),
 ) = app.remoto.feature.remote.RemoteViewModel(
     androidx.lifecycle.SavedStateHandle(mapOf("deviceId" to deviceId)),
     repository,
@@ -321,6 +343,7 @@ fun TestScope.remoteViewModel(
     app.remoto.core.data.favorites.FavoritesRepository(dataStore),
     app.remoto.feature.sleep.SleepTimer(app.remoto.core.data.sleep.SleepTimerStore(dataStore), sleepScheduler),
     detector,
+    touchpadModes,
 )
 
 /** [app.remoto.feature.devices.ForgetTvs] on fakes. */

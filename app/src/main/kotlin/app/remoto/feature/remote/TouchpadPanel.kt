@@ -3,7 +3,9 @@ package app.remoto.feature.remote
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -38,6 +40,10 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Mouse
+import androidx.compose.material.icons.rounded.OpenWith
+import app.remoto.ui.components.SegmentedBar
 import app.remoto.R
 import app.remoto.core.haptics.HapticPattern
 import app.remoto.core.input.RepeatProfile
@@ -110,11 +116,13 @@ internal class TwoFingerVolume(
  * TalkBack users get the five keys as custom actions.
  */
 @Composable
-fun TouchpadPanel(onKey: (RemoteKey) -> Unit, modifier: Modifier = Modifier) {
+fun TouchpadPanel(onKey: (RemoteKey) -> Unit, modifier: Modifier = Modifier, pointer: TouchpadPointer = TouchpadPointer()) {
     val colors = Remoto.colors
     val reduce = Remoto.reduceMotion
     val haptics = rememberHapticPlayer()
     val currentOnKey by rememberUpdatedState(onKey)
+    val currentPointer by rememberUpdatedState(pointer)
+    val mode = pointer.ui.mode
     val trail = remember { mutableStateListOf<TrailPoint>() }
     var now by remember { mutableLongStateOf(0L) }
     val hasTrail = trail.isNotEmpty()
@@ -127,31 +135,79 @@ fun TouchpadPanel(onKey: (RemoteKey) -> Unit, modifier: Modifier = Modifier) {
             }
         }
     }
-    val description = stringResource(R.string.touchpad_description)
-    val actions = listOf(RemoteKey.UP, RemoteKey.DOWN, RemoteKey.LEFT, RemoteKey.RIGHT, RemoteKey.VOLUME_UP, RemoteKey.VOLUME_DOWN)
-        .map { key -> key to stringResource(key.contentDescriptionRes) }
+    val pointerMode = mode == TouchpadMode.POINTER
+    val description = stringResource(if (pointerMode) R.string.touchpad_pointer_description else R.string.touchpad_description)
+    val keyActions = listOf(RemoteKey.UP, RemoteKey.DOWN, RemoteKey.LEFT, RemoteKey.RIGHT, RemoteKey.VOLUME_UP, RemoteKey.VOLUME_DOWN)
+        .map { key -> stringResource(key.contentDescriptionRes) to { currentOnKey(key) } }
+    val step = PointerTuning.ACCESSIBLE_STEP_PX
+    val scrollStep = PointerTuning.ACCESSIBLE_SCROLL_PX
+    val pointerActions = listOf(
+        stringResource(R.string.pointer_move_up) to { currentPointer.onMove(0, -step) },
+        stringResource(R.string.pointer_move_down) to { currentPointer.onMove(0, step) },
+        stringResource(R.string.pointer_move_left) to { currentPointer.onMove(-step, 0) },
+        stringResource(R.string.pointer_move_right) to { currentPointer.onMove(step, 0) },
+        stringResource(R.string.pointer_scroll_up) to { currentPointer.onScroll(0, -scrollStep) },
+        stringResource(R.string.pointer_scroll_down) to { currentPointer.onScroll(0, scrollStep) },
+        stringResource(RemoteKey.VOLUME_UP.contentDescriptionRes) to { currentOnKey(RemoteKey.VOLUME_UP) },
+        stringResource(RemoteKey.VOLUME_DOWN.contentDescriptionRes) to { currentOnKey(RemoteKey.VOLUME_DOWN) },
+    )
+    val actions = if (pointerMode) pointerActions else keyActions
+    val clickLabel = stringResource(R.string.pointer_click)
+    val modeLabel = stringResource(R.string.touchpad_mode)
+    val onTrail: (Offset, Boolean) -> Unit = { position, ripple ->
+        if (!reduce) {
+            trail += TrailPoint(position, System.currentTimeMillis(), ripple)
+            if (trail.size > 40) trail.removeAt(0)
+        }
+    }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    if (pointer.ui.showModeToggle) {
+        SegmentedBar(
+            options = listOf(TouchpadMode.ARROWS, TouchpadMode.POINTER),
+            selected = mode,
+            onSelect = { currentPointer.onModeChange(it) },
+            label = { stringResource(if (it == TouchpadMode.POINTER) R.string.touchpad_mode_pointer else R.string.touchpad_mode_arrows) },
+            icon = { if (it == TouchpadMode.POINTER) Icons.Rounded.Mouse else Icons.Rounded.OpenWith },
+            modifier = Modifier.fillMaxWidth().testTag("touchpad_mode").semantics { contentDescription = modeLabel },
+        )
+    }
+    if (pointer.ui.showPointerUnsupportedHint) {
+        Text(
+            stringResource(R.string.touchpad_pointer_unsupported),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary,
+            modifier = Modifier.padding(horizontal = 4.dp).testTag("touchpad_pointer_unsupported"),
+        )
+    }
     Box(
-        modifier
+        Modifier
             .fillMaxWidth()
-            .heightIn(min = 320.dp)
+            .weight(1f)
+            .heightIn(min = 240.dp)
             .glass(RemotoShapes.Card, colors)
             .testTag("touchpad")
             .semantics {
                 contentDescription = description
-                onClick { currentOnKey(RemoteKey.OK); true }
-                customActions = actions.map { (key, label) -> CustomAccessibilityAction(label) { currentOnKey(key); true } }
+                if (pointerMode) {
+                    onClick(label = clickLabel) { currentPointer.onClick(); true }
+                } else {
+                    onClick { currentOnKey(RemoteKey.OK); true }
+                }
+                customActions = actions.map { (label, action) -> CustomAccessibilityAction(label) { action(); true } }
             }
-            .pointerInput(Unit) {
-                touchpadGestures(
-                    haptics = haptics,
-                    onKey = { currentOnKey(it) },
-                    onTrail = { position, ripple ->
-                        if (!reduce) {
-                            trail += TrailPoint(position, System.currentTimeMillis(), ripple)
-                            if (trail.size > 40) trail.removeAt(0)
-                        }
-                    },
-                )
+            .pointerInput(mode) {
+                if (mode == TouchpadMode.POINTER) {
+                    pointerGestures(
+                        haptics = haptics,
+                        onMove = { dx, dy -> currentPointer.onMove(dx, dy) },
+                        onClick = { currentPointer.onClick() },
+                        onScroll = { dx, dy -> currentPointer.onScroll(dx, dy) },
+                        onVolume = { currentOnKey(it) },
+                        onTrail = onTrail,
+                    )
+                } else {
+                    touchpadGestures(haptics = haptics, onKey = { currentOnKey(it) }, onTrail = onTrail)
+                }
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -171,12 +227,86 @@ fun TouchpadPanel(onKey: (RemoteKey) -> Unit, modifier: Modifier = Modifier) {
             }
         }
         Text(
-            stringResource(R.string.touchpad_hint),
+            stringResource(if (pointerMode) R.string.touchpad_pointer_hint else R.string.touchpad_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textSecondary,
             textAlign = TextAlign.Center,
             modifier = Modifier.align(Alignment.BottomCenter).padding(20.dp),
         )
+    }
+    }
+}
+
+/** Pointer-mode state and callbacks of the touchpad (defaults: arrows only, nothing shown). */
+data class TouchpadPointer(
+    val ui: TouchpadModeUi = TouchpadModeUi(showModeToggle = false, showPointerUnsupportedHint = false, mode = TouchpadMode.ARROWS),
+    val onModeChange: (TouchpadMode) -> Unit = {},
+    val onMove: (dx: Int, dy: Int) -> Unit = { _, _ -> },
+    val onClick: () -> Unit = {},
+    val onScroll: (dx: Int, dy: Int) -> Unit = { _, _ -> },
+)
+
+/**
+ * Pointer mode: one finger drags the TV cursor (accelerated, see [PointerAccelerator]), a tap clicks, two fingers
+ * scroll ([ScrollAccumulator]) and pinch / spread still changes the volume.
+ */
+private suspend fun PointerInputScope.pointerGestures(
+    haptics: HapticPlayer,
+    onMove: (Int, Int) -> Unit,
+    onClick: () -> Unit,
+    onScroll: (Int, Int) -> Unit,
+    onVolume: (RemoteKey) -> Unit,
+    onTrail: (Offset, Boolean) -> Unit,
+) {
+    val tapSlop = TouchpadTuning.TAP_SLOP_DP.dp.toPx()
+    val pinchStep = TouchpadTuning.PINCH_STEP_DP.dp.toPx()
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        val start = down.uptimeMillis
+        onTrail(down.position, true)
+        val accelerator = PointerAccelerator()
+        val scroll = ScrollAccumulator()
+        val pinch = TwoFingerVolume(scrollStepPx = Float.POSITIVE_INFINITY, pinchStepPx = pinchStep)
+        var travel = 0f
+        var multiTouch = false
+        var lastTime = start
+        while (true) {
+            val event = awaitPointerEvent()
+            val pressed = event.changes.filter { it.pressed }
+            if (pressed.isEmpty()) break
+            val time = pressed.first().uptimeMillis
+            lastTime = time
+            if (pressed.size >= 2) {
+                multiTouch = true
+                val (a, b) = pressed[0] to pressed[1]
+                val spanDelta = (a.position - b.position).getDistance() - (a.previousPosition - b.previousPosition).getDistance()
+                val dx = pressed.map { it.positionChange().x }.average().toFloat()
+                val dy = pressed.map { it.positionChange().y }.average().toFloat()
+                if (abs(spanDelta) > hypot(dx, dy)) {
+                    pinch.onMove(spanDelta, 0f, time)?.let { key ->
+                        haptics.play(HapticPattern.TICK)
+                        onVolume(key)
+                    }
+                } else {
+                    scroll.onMove(dx.toDp().value, dy.toDp().value, time)?.let { (sx, sy) -> onScroll(sx, sy) }
+                }
+                pressed.forEach { it.consume() }
+                continue
+            }
+            val change = pressed.first()
+            change.consume()
+            if (multiTouch) continue // one finger left after a two-finger gesture: ignore
+            val delta = change.positionChange()
+            if (delta == Offset.Zero) continue
+            travel += hypot(delta.x, delta.y)
+            onTrail(change.position, false)
+            accelerator.onMove(delta.x.toDp().value, delta.y.toDp().value, time)?.let { (dx, dy) -> onMove(dx, dy) }
+        }
+        if (!multiTouch) accelerator.flush()?.let { (dx, dy) -> onMove(dx, dy) }
+        if (!multiTouch && travel <= tapSlop && lastTime - start <= TouchpadTuning.TAP_MS) {
+            haptics.play(HapticPattern.CONFIRM)
+            onClick()
+        }
     }
 }
 

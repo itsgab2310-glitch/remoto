@@ -19,6 +19,8 @@ Non supportati: Chromecast senza telecomando (solo *cast*), Fire TV con Vega OS,
 - Scelta della marca, istruzioni di configurazione per ogni TV, ricerca automatica in rete (mDNS + SSDP) o inserimento dell'IP a mano.
 - Telecomando completo con D-pad, OK, Indietro, Home, Menu, comandi multimediali, volume e canali. Tenendo premuto, i comandi si ripetono a velocità moderata. I tasti del volume del telefono comandano la TV.
 - Tastiera, touchpad a gesti (scorri, tocca, pizzica per il volume), comandi vocali in italiano e inglese.
+- Tastierino numerico (pulsante «123» sul telecomando e nei Preferiti): cifre, Indietro e OK, con il numero digitato in evidenza.
+- Modalità puntatore del touchpad per il browser della TV (trascina = cursore, tocca = clic, due dita = scorri): LG webOS e Samsung Tizen (best-effort). Sulle altre TV (Fire TV compresa, che senza mouse non mostra il cursore) restano le frecce.
 - Avvio rapido delle app, preferiti (app e canali), scene/macro, timer di spegnimento.
 - Accensione con Wake-on-LAN, riconnessione automatica, rilevamento della TV di casa.
 - Widget, tile nelle Impostazioni rapide, telecomando nella notifica (anche sulla schermata di blocco), scorciatoie dall'icona.

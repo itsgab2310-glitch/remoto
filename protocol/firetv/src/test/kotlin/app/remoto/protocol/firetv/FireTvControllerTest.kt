@@ -193,6 +193,61 @@ class FireTvControllerTest {
         assertThat(controller.volume.value).isNull()
     }
 
+    // ---- pointer -------------------------------------------------------------------------------
+
+    @Test
+    fun `pointer without a mouse device - virtual cursor clamped to wm size, click is input mouse tap`() = test {
+        connector.responder = { command ->
+            when {
+                command == PointerCommands.SCREEN_SIZE -> "Physical size: 1920x1080\nOverride size: 1280x720\n"
+                command.startsWith("dumpsys power") -> "  mWakefulness=Awake\n"
+                else -> ""
+            }
+        }
+        val controller = connected()
+        controller.movePointer(100, 50)
+        controller.movePointer(1_000, 0)
+        controller.pointerClick()
+        controller.scroll(0, 90)
+        advanceTimeBy(1_000)
+
+        val path = controller.pointerPath() as PointerPath.Injected
+        assertThat(path.cursor.x to path.cursor.y).isEqualTo(1279 to 410)
+        val pointerCommands = connector.lastSession.userCommands.filter { it.startsWith("input") }
+        assertThat(pointerCommands).containsExactly(
+            "input mouse tap 1279 410",
+            "input touchscreen swipe 1279 410 1279 320 150",
+        ).inOrder()
+    }
+
+    @Test
+    fun `pointer with a writable mouse device - sendevent moves coalesced, click and wheel`() = test {
+        connector.responder = { command ->
+            when {
+                command == Getevent.COMMAND -> MOUSE_GETEVENT
+                command == PointerCommands.writableProbe(MOUSE) -> PointerCommands.WRITABLE_MARKER + "\n"
+                command.startsWith("dumpsys power") -> "  mWakefulness=Awake\n"
+                else -> ""
+            }
+        }
+        val controller = connected()
+        repeat(5) { controller.movePointer(2, -1) }
+        advanceTimeBy(50)
+        controller.movePointer(1, 0)
+        controller.pointerClick()
+        controller.scroll(0, 80)
+        advanceTimeBy(1_000)
+
+        assertThat(controller.pointerPath()).isEqualTo(PointerPath.RawMouse(MOUSE))
+        val sent = connector.lastSession.userCommands.filter { it.startsWith("sendevent") }
+        assertThat(sent).containsExactly(
+            "sendevent $MOUSE 2 0 10;sendevent $MOUSE 2 1 -5;sendevent $MOUSE 0 0 0",
+            "sendevent $MOUSE 2 0 1;sendevent $MOUSE 0 0 0",
+            PointerCommands.rawClick(MOUSE),
+            "sendevent $MOUSE 2 8 -2;sendevent $MOUSE 0 0 0",
+        ).inOrder()
+    }
+
     // ---- keys ----------------------------------------------------------------------------------
 
     @Test
@@ -628,6 +683,23 @@ class FireTvControllerTest {
     private companion object {
         const val HOST = "192.168.1.50"
         const val REMOTE = InputSamples.REMOTE
+        const val MOUSE = "/dev/input/event7"
+        val MOUSE_GETEVENT = """
+            add device 1: $MOUSE
+              bus:      0005
+              vendor    046d
+              product   b012
+              version   0001
+              name:     "BT Mouse"
+              location: ""
+              id:       ""
+              version:  1.0.1
+              events:
+                KEY (0001): 0110  0111  0112
+                REL (0002): 0000  0001  0008
+              input props:
+                <none>
+        """.trimIndent()
         val DEVICE = TvDevice(id = "fire-1", name = "Fire TV", host = HOST, protocol = TvProtocol.FIRE_TV)
 
         /** RSA key generation is slow: one key for all tests. */
