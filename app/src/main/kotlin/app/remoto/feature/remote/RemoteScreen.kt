@@ -1,14 +1,12 @@
 package app.remoto.feature.remote
 
+import app.remoto.ui.components.sequentialFade
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +36,8 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Dialpad
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Stop
@@ -151,6 +151,8 @@ data class RemoteExtras(
     val voiceRequested: Boolean = false,
     /** Called once the requested voice session has been started. */
     val onVoiceRequestHandled: () -> Unit = {},
+    /** Touchpad pointer mode callbacks (its `ui` is filled from the state by the screen). */
+    val pointer: TouchpadPointer = TouchpadPointer(),
 )
 
 /**
@@ -186,6 +188,8 @@ fun RemoteScreen(
         add(RemoteTab.FAVORITES)
     }
     var sleepSheet by rememberSaveable { mutableStateOf(false) }
+    var keypadSheet by rememberSaveable { mutableStateOf(false) }
+    val openKeypad: (() -> Unit)? = if (state.hasDigitKeys && TvCapability.KEYS in caps) ({ keypadSheet = true }) else null
     val voice = rememberVoiceSession(extras.onVoiceResult)
     LaunchedEffect(extras.voiceRequested) {
         if (extras.voiceRequested) {
@@ -229,6 +233,7 @@ fun RemoteScreen(
                             onSleep = { sleepSheet = true },
                             onCancelSleep = extras.onCancelSleepTimer,
                             onScenes = extras.onOpenScenes,
+                            onKeypad = openKeypad,
                         )
                     }
                     AnimatedVisibility(
@@ -240,20 +245,26 @@ fun RemoteScreen(
                     }
                     AnimatedContent(
                         targetState = tab,
-                        transitionSpec = {
-                            if (reduce) {
-                                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                            } else {
-                                (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 24 }) togetherWith fadeOut(tween(140))
-                            }
-                        },
+                        transitionSpec = { sequentialFade(reduce) },
+                        contentAlignment = Alignment.TopCenter,
                         label = "tab",
                     ) { current ->
                         when (current) {
                             RemoteTab.KEYS -> KeysTab(state, caps, dpadSize, onKeyPress, onLaunchApp, playEntrance, extras)
-                            RemoteTab.TOUCHPAD -> TouchpadPanel(onKey, Modifier.height(touchpadHeight))
+                            RemoteTab.TOUCHPAD -> TouchpadPanel(
+                                onKey,
+                                Modifier.height(touchpadHeight),
+                                pointer = extras.pointer.copy(ui = state.touchpadModeUi),
+                            )
                             RemoteTab.KEYBOARD -> KeyboardPanel(onSendText, onKey)
-                            RemoteTab.FAVORITES -> FavoritesPanel(state.favorites, extras.favorites)
+                            RemoteTab.FAVORITES -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                if (openKeypad != null) {
+                                    Box(Modifier.fillMaxWidth(), contentAlignment = if (state.leftHandedMode) Alignment.CenterStart else Alignment.CenterEnd) {
+                                        KeypadButton(openKeypad)
+                                    }
+                                }
+                                FavoritesPanel(state.favorites, extras.favorites)
+                            }
                         }
                     }
                     Spacer(Modifier.height(4.dp))
@@ -274,6 +285,20 @@ fun RemoteScreen(
         }
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 84.dp))
         VoiceOverlay(voice)
+    }
+    if (keypadSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { keypadSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            NumericKeypad(
+                onKey = onKey,
+                onDone = { keypadSheet = false },
+                leftHanded = state.leftHandedMode,
+                modifier = Modifier.padding(bottom = 24.dp),
+            )
+        }
     }
     if (sleepSheet) {
         ModalBottomSheet(
@@ -309,6 +334,7 @@ private fun QuickActionsRow(
     onSleep: () -> Unit,
     onCancelSleep: () -> Unit,
     onScenes: () -> Unit,
+    onKeypad: (() -> Unit)?,
 ) {
     val colors = Remoto.colors
     val mic: @Composable () -> Unit = {
@@ -326,13 +352,27 @@ private fun QuickActionsRow(
         }
     }
     val timer: @Composable () -> Unit = { SleepTimerChip(state.sleepTimer, onSleep, onCancelSleep) }
-    val items = if (state.leftHandedMode) listOf(mic, timer, scenes) else listOf(scenes, timer, mic)
+    val keypad: @Composable () -> Unit = { if (onKeypad != null) KeypadButton(onKeypad) }
+    val items = if (state.leftHandedMode) listOf(mic, keypad, timer, scenes) else listOf(scenes, timer, keypad, mic)
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(10.dp, if (state.leftHandedMode) Alignment.Start else Alignment.End),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEach { it() }
+    }
+}
+
+/** "123" pill that opens the numeric keypad sheet. */
+@Composable
+private fun KeypadButton(onClick: () -> Unit) {
+    GlassButton(
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = 48.dp).testTag("keypad_open"),
+        shape = RemotoShapes.Pill,
+        contentDescription = stringResource(R.string.keypad_open),
+    ) {
+        PillLabel(stringResource(R.string.keypad_short), Icons.Rounded.Dialpad, Remoto.colors.textPrimary)
     }
 }
 
@@ -516,6 +556,11 @@ private fun RockerRow(state: RemoteUiState, onKey: (RemoteKey, Boolean) -> Unit)
     }
     val muted = volume?.muted == true
     val mutedLabel = stringResource(R.string.remote_muted)
+    if (!state.hasVolumeKeys) {
+        // e.g. Sky Q: volume belongs to the TV's own remote, so only the channel rocker is shown.
+        channelRocker(Modifier.fillMaxWidth().heightIn(min = 128.dp))
+        return
+    }
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val first = if (state.leftHandedMode) channelRocker else volumeRocker
         val last = if (state.leftHandedMode) volumeRocker else channelRocker

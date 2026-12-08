@@ -10,6 +10,7 @@
     <string name="error_no_network">You\'re offline: join your home Wi‑Fi.</string>
     <string name="pairing_connecting">Looking for the TV…</string>
     <string name="pairing_requesting_code">Asking the TV for a code…</string>
+    <string name="pairing_connecting_to_tv">Connecting to the TV…</string>
     <string name="pairing_instructions_android_tv">A 6‑character code is on the TV: type it here.</string>
     <string name="pairing_instructions_bravia_pin">A 4‑digit PIN is on the TV: type it here.</string>
     <string name="pairing_instructions_psk">Enter the pre‑shared key set on the TV (Settings › Network › IP control).</string>
@@ -428,6 +429,10 @@
     <string name="setup_roku_1">Roku on and on the same Wi‑Fi as your phone.</string>
     <string name="setup_roku_2">Settings → System → Advanced system settings → Control by mobile apps → Network access: “Default”.</string>
     <string name="setup_roku_note">No code needed: the Roku connects right away.</string>
+    <string name="setup_title_sky">Get your Sky Q box ready</string>
+    <string name="setup_sky_1">Sky Q box on and connected to the same network as your phone (cable or Wi‑Fi).</string>
+    <string name="setup_sky_2">No code needed: Remoto connects right away.</string>
+    <string name="setup_sky_note">Works with Sky Q (Sky Q Mini too). Sky Stream and Sky Glass can\'t be controlled over the network: Sky doesn\'t allow it. Volume stays on your TV\'s remote.</string>
     <!-- Phase 6: system surfaces (tiles, widget, notification remote, launcher shortcuts) -->
     <string name="quick_tile_power">TV</string>
     <string name="quick_tile_mute">Mute</string>
@@ -471,4 +476,22 @@
     <string name="shortcut_voice_long">Talk to your TV</string>
     <string name="shortcut_disabled">Shortcut no longer available</string>
     <string name="shortcut_scene_long">Scene: %1$s</string>
+    <string name="keypad_open">Number pad</string>
+    <string name="keypad_short">123</string>
+    <string name="keypad_empty">Type a number</string>
+    <string name="keypad_typed">Typed number: %1$s</string>
+    <string name="keypad_ok_go">OK and close</string>
+    <string name="touchpad_mode">Touchpad mode</string>
+    <string name="touchpad_mode_arrows">Arrows</string>
+    <string name="touchpad_mode_pointer">Pointer</string>
+    <string name="touchpad_pointer_unsupported">This TV doesn\'t support a browser pointer: use the arrows.</string>
+    <string name="touchpad_pointer_hint">Drag to move the cursor · tap to click · two fingers to scroll, pinch for volume</string>
+    <string name="touchpad_pointer_description">Touchpad in pointer mode: drag to move the cursor, tap to click</string>
+    <string name="pointer_click">Click</string>
+    <string name="pointer_move_up">Cursor up</string>
+    <string name="pointer_move_down">Cursor down</string>
+    <string name="pointer_move_left">Cursor left</string>
+    <string name="pointer_move_right">Cursor right</string>
+    <string name="pointer_scroll_up">Scroll page up</string>
+    <string name="pointer_scroll_down">Scroll page down</string>
 </resources>

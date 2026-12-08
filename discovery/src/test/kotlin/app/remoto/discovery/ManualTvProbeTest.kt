@@ -79,6 +79,39 @@ class ManualTvProbeTest {
     }
 
     @Test
+    fun `Sky Q from its REST system information`() = runTest {
+        val http = FakeHttp(
+            mapOf(
+                "GET http://192.168.1.60:9006/as/system/information" to HttpResult(
+                    200,
+                    """{"activeStandby":false,"deviceType":"GATEWAYSTB","hardwareName":"Falcon","manufacturer":"Sky","modelNumber":"Q200"}""",
+                ),
+            ),
+        )
+        val result = probe(setOf(49160), http).probe("192.168.1.60").single()
+        assertThat(result.protocol).isEqualTo(TvProtocol.SKY_Q)
+        assertThat(result.brand).isEqualTo(TvBrand.SKY)
+        assertThat(result.port).isEqualTo(49160)
+        assertThat(result.model).isEqualTo("Q200")
+        assertThat(result.name).isEqualTo("Sky Q Falcon")
+    }
+
+    @Test
+    fun `Sky Q from the remote port alone`() = runTest {
+        val result = probe(setOf(49160)).probe("192.168.1.61").single()
+        assertThat(result.protocol).isEqualTo(TvProtocol.SKY_Q)
+        assertThat(result.brand).isEqualTo(TvBrand.SKY)
+        assertThat(result.port).isEqualTo(49160)
+        assertThat(result.name).isEqualTo("Sky Q")
+    }
+
+    @Test
+    fun `a non-Sky answer on 9006 is ignored`() = runTest {
+        val http = FakeHttp(mapOf("GET http://192.168.1.62:9006/as/system/information" to HttpResult(200, "<html>router</html>")))
+        assertThat(probe(emptySet(), http).probe("192.168.1.62")).isEmpty()
+    }
+
+    @Test
     fun `nothing answering yields no candidate`() = runTest {
         val http = FakeHttp(mapOf("POST http://10.0.0.10/sony/system" to HttpResult(404, "")))
         assertThat(probe(setOf(80), http).probe("10.0.0.10")).isEmpty()

@@ -36,6 +36,20 @@ class DeviceMergerTest {
     }
 
     @Test
+    fun `Sky Q over SSDP becomes a SKY candidate on the remote port`() {
+        val merged = DeviceMerger.merge(
+            listOf(
+                DiscoveryRecord("192.168.1.60", TvProtocol.SKY_Q, DiscoverySource.SSDP, port = 49160),
+                DiscoveryRecord("192.168.1.60", null, DiscoverySource.SSDP, name = "Sky Q", model = "ES240", manufacturer = "Sky", namePriority = NamePriority.UPNP),
+            ),
+        ).single()
+        assertThat(merged.protocol).isEqualTo(TvProtocol.SKY_Q)
+        assertThat(merged.brand).isEqualTo(TvBrand.SKY)
+        assertThat(merged.port).isEqualTo(49160)
+        assertThat(merged.name).isEqualTo("Sky Q")
+    }
+
+    @Test
     fun `duplicates collapse and hosts are normalized`() {
         val merged = DeviceMerger.merge(
             listOf(

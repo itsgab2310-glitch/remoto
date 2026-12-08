@@ -66,7 +66,7 @@ class SsdpRecordSource @Inject constructor(private val http: LocalHttpClient) : 
 
     private suspend fun ProducerScope<DiscoveryRecord>.handle(response: SsdpResponse, described: MutableSet<String>) {
         val protocol = SsdpTargets.protocolFor(response)
-        if (protocol != null) send(DiscoveryRecord(response.host, protocol, DiscoverySource.SSDP))
+        if (protocol != null) send(DiscoveryRecord(response.host, protocol, DiscoverySource.SSDP, port = SsdpTargets.controlPortFor(protocol)))
         val location = response.location ?: return
         if (!SsdpTargets.worthDescribing(response) || described.size >= MAX_DESCRIBED || !described.add(location)) return
         launch {

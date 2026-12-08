@@ -1,10 +1,7 @@
 package app.remoto.feature.devices
 
+import app.remoto.ui.components.sequentialFade
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -131,9 +128,11 @@ fun AddManualScreen(
             enabled = state.input.isNotBlank() && state.result != ManualProbeResult.Probing,
             loading = state.result == ManualProbeResult.Probing,
         )
+        val reduce = Remoto.reduceMotion
         AnimatedContent(
             targetState = state.result,
-            transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) },
+            transitionSpec = { sequentialFade(reduce) },
+            contentAlignment = Alignment.TopStart,
             contentKey = { it::class },
             label = "probe",
         ) { result ->

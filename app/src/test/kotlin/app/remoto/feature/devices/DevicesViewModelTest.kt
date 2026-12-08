@@ -9,6 +9,7 @@ import app.remoto.testing.FakeTvRepository
 import app.remoto.testing.MainDispatcherRule
 import app.remoto.testing.discoveredTv
 import app.remoto.testing.fakeSettings
+import app.remoto.testing.forgetTvs
 import app.remoto.testing.sessionManager
 import app.remoto.testing.tvDevice
 import com.google.common.truth.Truth.assertThat
@@ -39,7 +40,7 @@ class DevicesViewModelTest {
             repository,
             discovery,
             SaveDiscoveredTv(repository),
-            ForgetTvs(repository, credentials, manager, settings),
+            forgetTvs(repository, credentials, settings, manager = manager),
         )
     }
 
@@ -130,8 +131,8 @@ class DevicesViewModelTest {
         val vm = viewModel()
         vm.delete("tv-1")
         assertThat(repository.state.value).isEmpty()
-        assertThat(credentials.removedScopes).containsExactly("androidtv/tv-1", "bravia:tv-1")
-        // The Fire TV ADB key is shared by every Fire TV: forgetting one TV must never remove it.
+        // tv-1 was the last Android TV: the shared client certificate goes too. No Fire TV was involved.
+        assertThat(credentials.removedScopes).containsExactly("androidtv/tv-1", "bravia:tv-1", "androidtv")
         assertThat(credentials.removedScopes).doesNotContain("firetv")
         assertThat(settings.selectedDeviceId.first()).isNull()
     }

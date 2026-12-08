@@ -83,6 +83,7 @@ class LgWebOsController internal constructor(
         TvCapability.VOLUME_SET,
         TvCapability.VOLUME_STATE,
         TvCapability.POWER_STATE,
+        TvCapability.POINTER,
     )
 
     private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
@@ -229,6 +230,23 @@ class LgWebOsController internal constructor(
             }
             LgCommand.PowerOn -> active.turnOnScreen()
         }
+    }
+
+    /** Moves the webOS cursor by ([dx], [dy]) TV pixels (shows the Magic Remote pointer, e.g. in the web browser). */
+    override suspend fun movePointer(dx: Int, dy: Int) {
+        if (dx == 0 && dy == 0) return
+        activeSession().pointerFrame(PointerSocket.moveFrame(dx, dy))
+    }
+
+    /** Clicks where the webOS cursor is. */
+    override suspend fun pointerClick() {
+        activeSession().pointerFrame(PointerSocket.CLICK_FRAME)
+    }
+
+    /** Scrolls the page under the cursor (positive [dy] = down). */
+    override suspend fun scroll(dx: Int, dy: Int) {
+        if (dx == 0 && dy == 0) return
+        activeSession().pointerFrame(PointerSocket.scrollFrame(dx, dy))
     }
 
     /** Inserts [text] into the focused text field (the TV's on-screen keyboard must be open). */
@@ -490,10 +508,13 @@ class LgWebOsController internal constructor(
         }
 
         /** Sends a button on the pointer socket, reopening it once when it was closed. */
-        suspend fun button(name: String) {
+        suspend fun button(name: String) = pointerFrame(PointerSocket.buttonFrame(name))
+
+        /** Sends one raw frame on the pointer socket, reopening it once when it was closed. */
+        suspend fun pointerFrame(frame: String) {
             repeat(2) {
                 val pointer = pointerSocket()
-                if (pointer.button(name)) return
+                if (pointer.send(frame)) return
                 pointerLock.withLock {
                     if (this.pointer === pointer) this.pointer = null
                 }

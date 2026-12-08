@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android backup is disabled (allowBackup="false"); exclude everything for Android 11 and lower as well. -->
 <full-backup-content>
-    <exclude domain="file" path="datastore/remoto_credentials.preferences_pb" />
+    <exclude domain="root" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="external" path="." />
 </full-backup-content>

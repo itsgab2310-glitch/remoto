@@ -144,4 +144,56 @@ class RemoteViewModelExtrasTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `pointer moves are summed while queued, click flushes them first`() = runTest {
+        val pointerFactory = FakeFactory(TvProtocol.ANDROID_TV_REMOTE_V2, caps + TvCapability.POINTER)
+        manager = sessionManager(pointerFactory, network = network)
+        val memory = TouchpadModeMemory()
+        val vm = remoteViewModel(manager, repository, network, fakeSettings(), VolumeKeyRouter(), touchpadModes = memory)
+        vm.onStart()
+        runCurrent()
+        assertThat(vm.uiState.value.touchpadModeUi.showModeToggle).isTrue()
+
+        vm.movePointer(3, 1)
+        vm.movePointer(4, -2)
+        vm.scrollPointer(0, 30)
+        vm.pointerClick()
+        vm.movePointer(0, 0) // ignored
+        advanceUntilIdle()
+        // Moves may be merged (when one is still queued) but never lost or reordered around the click.
+        val calls = pointerFactory.last.pointer
+        val moves = calls.filter { it.startsWith("move") }.map { it.split(" ").let { (_, x, y) -> x.toInt() to y.toInt() } }
+        assertThat(moves.sumOf { it.first } to moves.sumOf { it.second }).isEqualTo(7 to -1)
+        assertThat(calls.takeLast(2)).containsExactly("scroll 0 30", "click").inOrder()
+
+        vm.movePointer(1, 1)
+        advanceUntilIdle()
+        assertThat(pointerFactory.last.pointer.last()).isEqualTo("move 1 1")
+
+        vm.setTouchpadMode(TouchpadMode.POINTER)
+        runCurrent()
+        assertThat(vm.uiState.value.touchpadModeUi.mode).isEqualTo(TouchpadMode.POINTER)
+        // Remembered per TV for the app session: a new remote for the same TV starts in pointer mode.
+        val again = remoteViewModel(manager, repository, network, fakeSettings(), VolumeKeyRouter(), touchpadModes = memory)
+        runCurrent()
+        assertThat(again.uiState.value.touchpadMode).isEqualTo(TouchpadMode.POINTER)
+    }
+
+    @Test
+    fun `pointer on a TV without it reports unsupported, keypad offered for every protocol`() = runTest {
+        val vm = started()
+        assertThat(vm.uiState.value.touchpadModeUi.showPointerUnsupportedHint).isTrue()
+        assertThat(vm.uiState.value.hasDigitKeys).isTrue()
+        vm.events.test {
+            vm.movePointer(5, 5)
+            advanceUntilIdle()
+            assertThat(awaitItem()).isEqualTo(RemoteEvent.Error(app.remoto.core.ui.UiError.UNSUPPORTED))
+            cancelAndIgnoreRemainingEvents()
+        }
+        // The queue is not stuck: the next move is tried again.
+        vm.movePointer(1, 0)
+        advanceUntilIdle()
+        assertThat(factory.last.pointer).isEmpty()
+    }
 }

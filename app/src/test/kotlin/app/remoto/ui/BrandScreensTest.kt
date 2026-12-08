@@ -87,4 +87,23 @@ class BrandScreensTest {
         rule.onNodeWithText(str(R.string.setup_google_2)).assertExists()
         rule.onNodeWithText(str(R.string.setup_google_note)).performScrollTo().assertExists()
     }
+
+    @Test
+    fun skySetupShowsTheSkyQChecklistAndNote() {
+        var searches = 0
+        rule.setThemed { BrandSetupScreen(BrandChoice.SKY, {}, { searches++ }, {}, {}) }
+        rule.onNodeWithText(str(R.string.setup_title_sky)).assertExists()
+        listOf(R.string.setup_sky_1, R.string.setup_sky_2, R.string.setup_sky_note)
+            .forEach { rule.onNodeWithText(str(it)).performScrollTo().assertExists() }
+        rule.onNodeWithText(str(R.string.setup_search)).performScrollTo().performClick()
+        assertThat(searches).isEqualTo(1)
+    }
+
+    @Test
+    fun skyTileIsSelectable() {
+        val picked = mutableListOf<BrandChoice>()
+        rule.setThemed { BrandPickerScreen(onBack = {}, onSelect = { picked += it }) }
+        rule.onNodeWithContentDescription(str(R.string.brand_sky), substring = true).performScrollTo().assertIsEnabled().performClick()
+        assertThat(picked).containsExactly(BrandChoice.SKY)
+    }
 }

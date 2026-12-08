@@ -14,7 +14,7 @@
 
 ## 3. Scheda dello Store
 - [ ] Nome: **Remoto – Telecomando TV**. Non usare marchi altrui nel nome o nell'icona.
-- [ ] Descrizione breve (80 caratteri), per esempio: «Telecomando TV gratis per Sony, Samsung, LG, Google TV, Fire TV e Roku».
+- [ ] Descrizione breve (80 caratteri), per esempio: «Telecomando TV gratis per Sony, Samsung, LG, Google TV, Fire TV, Roku e Sky Q».
 - [ ] Descrizione lunga. Le marche si possono citare solo per indicare la compatibilità, senza loghi e con una nota del tipo «Remoto non è affiliata ai produttori citati».
 - [ ] Icona 512×512, grafica in evidenza 1024×500, almeno 2 screenshot del telefono.
 - [ ] Categoria: *Strumenti* (o *Video player ed editor*). Tag: telecomando, TV.
@@ -43,7 +43,7 @@ Risposte coerenti con il codice attuale:
 - [ ] `CHANGE_WIFI_MULTICAST_STATE` / rete: ricerca delle TV (mDNS/SSDP).
 - [ ] Nessun permesso di localizzazione: l'app non legge il nome del Wi-Fi.
 - [ ] Nessun `QUERY_ALL_PACKAGES`, nessun servizio di accessibilità, nessun permesso SMS/telefono.
-- [ ] **Traffico in chiaro (HTTP)**: consentito solo perché molte TV parlano HTTP in rete locale (Sony, Roku, SSDP). Spiegalo se richiesto. L'app non contatta internet.
+- [ ] **Traffico in chiaro (HTTP)**: consentito solo perché molte TV parlano HTTP in rete locale (Sony, Roku, Sky Q, SSDP). Spiegalo se richiesto. L'app non contatta internet.
 - [ ] **Fire TV / ADB**: l'app usa il debug ADB che l'utente attiva da solo sul proprio dispositivo. Non è un modo per aggirare protezioni e non installa nulla. Descrivilo in modo trasparente nella scheda.
 - [ ] **Permesso di rete locale (versioni future di Android)**: le prossime versioni di Android potrebbero richiedere un permesso esplicito per l'accesso alla rete locale. Verificalo quando aggiorni `targetSdk` e aggiungi il permesso con una spiegazione nell'app.
 

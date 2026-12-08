@@ -57,6 +57,7 @@ import app.remoto.feature.pairing.PairingScreen
 import app.remoto.feature.pairing.PairingViewModel
 import app.remoto.feature.remote.RemoteEvent
 import app.remoto.feature.remote.RemoteScreen
+import app.remoto.feature.remote.TouchpadPointer
 import app.remoto.feature.remote.RemoteViewModel
 import app.remoto.feature.system.notification.rememberRemoteNotificationToggle
 import app.remoto.feature.system.shortcut.LaunchRequests
@@ -212,6 +213,12 @@ fun RemotoNavHost(startRoute: AppRoute, navController: NavHostController = remem
                     onVoiceResult = vm::onVoiceResult,
                     voiceRequested = voiceRequested,
                     onVoiceRequestHandled = LaunchRequests::consumeVoice,
+                    pointer = TouchpadPointer(
+                        onModeChange = vm::setTouchpadMode,
+                        onMove = vm::movePointer,
+                        onClick = vm::pointerClick,
+                        onScroll = vm::scrollPointer,
+                    ),
                 ),
             )
         }

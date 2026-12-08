@@ -34,6 +34,7 @@ class FakeTvController(
     val apps = mutableListOf<KnownApp>()
     val volumeSets = mutableListOf<Int>()
     var powerOnCalls = 0
+    val pointer = mutableListOf<String>()
 
     override val connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     override val volume = MutableStateFlow<VolumeState?>(null)
@@ -95,6 +96,24 @@ class FakeTvController(
     override suspend fun powerOn() {
         check()
         powerOnCalls++
+    }
+
+    override suspend fun movePointer(dx: Int, dy: Int) {
+        if (TvCapability.POINTER !in capabilities) return super.movePointer(dx, dy)
+        check()
+        pointer += "move $dx $dy"
+    }
+
+    override suspend fun pointerClick() {
+        if (TvCapability.POINTER !in capabilities) return super.pointerClick()
+        check()
+        pointer += "click"
+    }
+
+    override suspend fun scroll(dx: Int, dy: Int) {
+        if (TvCapability.POINTER !in capabilities) return super.scroll(dx, dy)
+        check()
+        pointer += "scroll $dx $dy"
     }
 
     /** Simulates the TV dropping the connection. */

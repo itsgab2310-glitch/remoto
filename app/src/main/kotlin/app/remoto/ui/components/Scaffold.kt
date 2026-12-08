@@ -58,7 +58,8 @@ fun RemotoPage(
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .verticalScroll(rememberScrollState())
                 .widthIn(max = 560.dp)
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                // Generous bottom room so the last card / button scrolls fully clear of the gesture bar.
+                .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (onBack != null || topLabel != null) {

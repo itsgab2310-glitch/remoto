@@ -63,7 +63,8 @@ class BackupManager @Inject constructor(
         val existing = tvRepository.devices.first()
         if (mode == RestoreMode.REPLACE) {
             val keep = contents.tvs.map { it.id }.toSet()
-            existing.filter { it.id !in keep }.forEach { forgetTvs.forget(it.id) }
+            val removed = existing.filter { it.id !in keep }
+            removed.forEach { forgetTvs.forget(it.id, pruneSharedIdentities = false) }
             contents.tvs.forEach { tv ->
                 val current = existing.firstOrNull { it.id == tv.id }
                 if (current != null && (current.host != tv.host || current.protocol != tv.protocol)) {
@@ -71,6 +72,8 @@ class BackupManager @Inject constructor(
                 }
                 tvRepository.upsert(tv.copy(lastConnectedAt = current?.lastConnectedAt))
             }
+            // Only now: a Fire TV replaced by another Fire TV keeps the shared ADB key.
+            forgetTvs.pruneSharedIdentities(removed)
         } else {
             contents.tvs
                 .filter { tv -> existing.none { it.id == tv.id || (it.host == tv.host && it.protocol == tv.protocol) } }

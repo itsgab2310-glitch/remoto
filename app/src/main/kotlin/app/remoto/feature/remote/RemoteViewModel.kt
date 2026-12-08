@@ -22,10 +22,12 @@ import app.remoto.core.model.KnownApp
 import app.remoto.core.model.PowerState
 import app.remoto.core.model.RemoteKey
 import app.remoto.core.model.TvCapability
+import app.remoto.core.model.TvProtocol
 import app.remoto.core.model.TvController
 import app.remoto.core.model.TvDevice
 import app.remoto.core.model.TvException
 import app.remoto.core.model.VolumeState
+import app.remoto.core.model.supportsDigitKeys
 import app.remoto.core.ui.UiError
 import app.remoto.core.ui.toUiError
 import app.remoto.feature.homedetect.HomeTvDetector
@@ -90,6 +92,8 @@ data class RemoteUiState(
     val sleepTimer: SleepTimerState? = null,
     /** Pre-filled "fade the volume" choice of the sleep timer sheet. */
     val sleepFadePreference: Boolean = true,
+    /** Last touchpad mode chosen for this TV (applied only when it has [TvCapability.POINTER]). */
+    val touchpadMode: TouchpadMode = TouchpadMode.ARROWS,
 ) {
     val isConnected: Boolean get() = connection == ConnectionState.Connected
 
@@ -108,6 +112,19 @@ data class RemoteUiState(
         }
 
     fun supports(capability: TvCapability): Boolean = capability in capabilities
+
+    /**
+     * Whether volume/mute keys reach the TV through this device. Sky Q's remote drives the TV volume over IR/CEC,
+     * so the box itself cannot change it: the remote hides the volume controls and leaves the phone keys alone.
+     */
+    val hasVolumeKeys: Boolean get() = device?.protocol != TvProtocol.SKY_Q
+
+    /** Whether the numeric keypad is offered: every protocol the TV speaks is checked by [supportsDigitKeys]. */
+    val hasDigitKeys: Boolean
+        get() = device?.let { supportsDigitKeys(it.protocol, it.secondaryProtocols) } ?: false
+
+    /** Touchpad toggle / hint / effective mode for the current capabilities. */
+    val touchpadModeUi: TouchpadModeUi get() = touchpadModeUi(capabilities, touchpadMode)
 }
 
 /** One-shot events from [RemoteViewModel]. */
@@ -153,6 +170,7 @@ class RemoteViewModel @Inject constructor(
     private val favoritesRepository: FavoritesRepository,
     private val sleepTimer: SleepTimer,
     private val homeTvDetector: HomeTvDetector,
+    private val touchpadModes: TouchpadModeMemory,
 ) : ViewModel(), VolumeKeyTarget {
 
     /** The TV this remote controls. */
@@ -203,9 +221,9 @@ class RemoteViewModel @Inject constructor(
         device,
         connectionWithHistory,
         controllerDetails,
-        combine(networkMonitor.isOnLocalNetwork, appSettings, ::Pair),
+        combine(networkMonitor.isOnLocalNetwork, appSettings, touchpadModes.mode(deviceId), ::Triple),
         extras,
-    ) { device, (connection, wasConnected), details, (onNetwork, prefs), extras ->
+    ) { device, (connection, wasConnected), details, (onNetwork, prefs, touchpadMode), extras ->
         RemoteUiState(
             device = device,
             connection = connection,
@@ -221,6 +239,7 @@ class RemoteViewModel @Inject constructor(
             favorites = extras.favorites,
             sleepTimer = extras.sleepTimer,
             sleepFadePreference = extras.fadePreference,
+            touchpadMode = touchpadMode,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RemoteUiState())
 
@@ -358,6 +377,56 @@ class RemoteViewModel @Inject constructor(
         }
     }
 
+    // ---- Pointer (touchpad "Puntatore" mode) -------------------------------------------------------------------
+
+    /** Remembers the touchpad mode for this TV (for the rest of the app session). */
+    fun setTouchpadMode(mode: TouchpadMode) = touchpadModes.set(deviceId, mode)
+
+    /**
+     * Moves the TV cursor. Moves are summed while one is waiting in the command queue, so a fast drag never floods
+     * the queue: the TV gets the latest total as soon as it can take it.
+     */
+    fun movePointer(dx: Int, dy: Int) {
+        if (dx == 0 && dy == 0) return
+        val first = synchronized(pointer) {
+            pointer.dx += dx
+            pointer.dy += dy
+            (!pointer.queued).also { pointer.queued = true }
+        }
+        if (first) enqueue(pointerFlush) else if (connectedController() == null) emitError(notConnectedError())
+    }
+
+    /** Scrolls under the cursor (summed like [movePointer]). */
+    fun scrollPointer(dx: Int, dy: Int) {
+        if (dx == 0 && dy == 0) return
+        val first = synchronized(pointer) {
+            pointer.sx += dx
+            pointer.sy += dy
+            (!pointer.queued).also { pointer.queued = true }
+        }
+        if (first) enqueue(pointerFlush) else if (connectedController() == null) emitError(notConnectedError())
+    }
+
+    /** Clicks where the cursor is, after any pending move. */
+    fun pointerClick() = enqueue { controller ->
+        flushPointer(controller)
+        controller.pointerClick()
+    }
+
+    private suspend fun flushPointer(controller: TvController) {
+        val pending = synchronized(pointer) {
+            PendingPointer(pointer.dx, pointer.dy, pointer.sx, pointer.sy).also {
+                pointer.dx = 0
+                pointer.dy = 0
+                pointer.sx = 0
+                pointer.sy = 0
+                pointer.queued = false
+            }
+        }
+        if (pending.dx != 0 || pending.dy != 0) controller.movePointer(pending.dx, pending.dy)
+        if (pending.sx != 0 || pending.sy != 0) controller.scroll(pending.sx, pending.sy)
+    }
+
     // ---- Scenes ------------------------------------------------------------------------------------------------
 
     /** Runs the scene [id] (cancels a scene already running). */
@@ -437,7 +506,7 @@ class RemoteViewModel @Inject constructor(
     }
 
     override val acceptsVolumeKeys: Boolean
-        get() = appSettings.value.volumeKeysControlTv && uiState.value.isConnected
+        get() = appSettings.value.volumeKeysControlTv && uiState.value.isConnected && uiState.value.hasVolumeKeys
 
     override fun onVolumeKey(key: RemoteKey) = key(key)
 
@@ -456,14 +525,39 @@ class RemoteViewModel @Inject constructor(
 
     private fun enqueue(command: suspend (TvController) -> Unit) {
         if (connectedController() == null) {
+            if (command === pointerFlush) synchronized(pointer) { pointer.reset() }
             emitError(notConnectedError())
             return
         }
-        commands.trySend(command)
+        if (commands.trySend(command).isFailure && command === pointerFlush) synchronized(pointer) { pointer.reset() }
     }
 
+    private val pointer = PointerState()
+    private val pointerFlush: suspend (TvController) -> Unit = ::flushPointer
+
+    private class PointerState {
+        var dx = 0
+        var dy = 0
+        var sx = 0
+        var sy = 0
+        var queued = false
+
+        fun reset() {
+            dx = 0
+            dy = 0
+            sx = 0
+            sy = 0
+            queued = false
+        }
+    }
+
+    private data class PendingPointer(val dx: Int, val dy: Int, val sx: Int, val sy: Int)
+
     private suspend fun execute(command: suspend (TvController) -> Unit) {
-        val controller = connectedController() ?: return emitError(notConnectedError())
+        val controller = connectedController() ?: run {
+            if (command === pointerFlush) synchronized(pointer) { pointer.reset() }
+            return emitError(notConnectedError())
+        }
         try {
             command(controller)
         } catch (e: TvException) {

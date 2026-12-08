@@ -17,6 +17,7 @@ val BrandChoice.nameRes: Int
         BrandChoice.SAMSUNG -> R.string.brand_samsung
         BrandChoice.LG -> R.string.brand_lg
         BrandChoice.ROKU -> R.string.brand_roku
+        BrandChoice.SKY -> R.string.brand_sky
         BrandChoice.OTHER -> R.string.brand_tile_other
     }
 
@@ -37,6 +38,7 @@ val BrandChoice.subtitleRes: Int?
         BrandChoice.FIRE_TV -> R.string.brand_sub_firetv
         BrandChoice.PHILIPS, BrandChoice.TCL, BrandChoice.HISENSE, BrandChoice.XIAOMI -> R.string.brand_sub_android
         BrandChoice.OTHER -> R.string.brand_sub_other
+        BrandChoice.SKY -> R.string.brand_sub_sky
         BrandChoice.SAMSUNG, BrandChoice.LG, BrandChoice.ROKU -> null
     }
 
@@ -53,5 +55,6 @@ val BrandChoice.monogram: String
         BrandChoice.SAMSUNG -> "S"
         BrandChoice.LG -> "LG"
         BrandChoice.ROKU -> "R"
+        BrandChoice.SKY -> "Q"
         BrandChoice.OTHER -> "?"
     }

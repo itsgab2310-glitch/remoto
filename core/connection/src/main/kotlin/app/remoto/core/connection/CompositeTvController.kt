@@ -107,6 +107,12 @@ class CompositeTvController(
 
     override suspend fun setVolume(level: Int) = delegate(TvCapability.VOLUME_SET) { it.setVolume(level) }
 
+    override suspend fun movePointer(dx: Int, dy: Int) = delegate(TvCapability.POINTER) { it.movePointer(dx, dy) }
+
+    override suspend fun pointerClick() = delegate(TvCapability.POINTER) { it.pointerClick() }
+
+    override suspend fun scroll(dx: Int, dy: Int) = delegate(TvCapability.POINTER) { it.scroll(dx, dy) }
+
     override suspend fun powerOn() {
         val viaNetwork = connected().any { TvCapability.POWER_ON_OVER_NETWORK in it.capabilities }
         if (viaNetwork) delegate(TvCapability.POWER_ON_OVER_NETWORK) { it.powerOn() }

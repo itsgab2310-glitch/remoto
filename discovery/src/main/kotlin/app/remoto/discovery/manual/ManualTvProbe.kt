@@ -17,7 +17,8 @@ import javax.inject.Inject
 /**
  * Identifies a TV at an IPv4 address the user typed by probing well-known ports and endpoints in parallel:
  * Android TV (6466/6467), Sony Bravia REST (`POST /sony/system getInterfaceInformation` on 80),
- * Roku ECP (8060), Samsung Tizen (8001/8002) and LG webOS (3000/3001).
+ * Roku ECP (8060), Samsung Tizen (8001/8002), LG webOS (3000/3001) and Sky Q (`/as/system/information` on 9006,
+ * else the remote port 49160).
  */
 class ManualTvProbe @Inject constructor(
     private val prober: PortProber,
@@ -39,6 +40,7 @@ class ManualTvProbe @Inject constructor(
                 async { roku(host) },
                 async { samsung(host) },
                 async { lg(host) },
+                async { skyQ(host) },
             ).awaitAll().filterNotNull()
         }
         return DeviceMerger.merge(records)
@@ -84,8 +86,27 @@ class ManualTvProbe @Inject constructor(
     private suspend fun lg(host: String) =
         if (anyOpen(host, LG_PORT, LG_TLS_PORT)) record(host, TvProtocol.LG_WEBOS, manufacturer = "LG") else null
 
+    private suspend fun skyQ(host: String): DiscoveryRecord? {
+        val info = http.get("http://$host:$SKY_Q_INFO_PORT/as/system/information", timeoutMs)
+            ?.takeIf { it.code == 200 && (it.body.contains("\"activeStandby\"") || it.body.contains("\"deviceType\"")) }
+        if (info != null) {
+            val model = jsonString(info.body, "modelNumber") ?: jsonString(info.body, "hardwareModel")
+            return record(
+                host,
+                TvProtocol.SKY_Q,
+                port = SKY_Q_REMOTE_PORT,
+                name = listOfNotNull("Sky Q", jsonString(info.body, "hardwareName")).joinToString(" "),
+                model = model,
+                manufacturer = "Sky",
+            )
+        }
+        return if (anyOpen(host, SKY_Q_REMOTE_PORT)) record(host, TvProtocol.SKY_Q, port = SKY_Q_REMOTE_PORT, name = "Sky Q", manufacturer = "Sky") else null
+    }
+
     companion object {
         const val DEFAULT_TIMEOUT_MS = 1_500
+        const val SKY_Q_REMOTE_PORT = 49160
+        const val SKY_Q_INFO_PORT = 9006
         const val ANDROID_TV_REMOTE_PORT = 6466
         const val ANDROID_TV_PAIRING_PORT = 6467
         const val ROKU_PORT = 8060

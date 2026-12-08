@@ -57,6 +57,7 @@ class HomeTvSelectorTest {
         assertThat(HomeTvSelector.probePort(tv("1", protocol = TvProtocol.SONY_BRAVIA))).isEqualTo(80)
         assertThat(HomeTvSelector.probePort(tv("1", protocol = TvProtocol.FIRE_TV))).isEqualTo(5555)
         assertThat(HomeTvSelector.probePort(tv("1", protocol = TvProtocol.ROKU_ECP))).isEqualTo(8060)
+        assertThat(HomeTvSelector.probePort(tv("1", protocol = TvProtocol.SKY_Q))).isEqualTo(49160)
         assertThat(HomeTvSelector.probePort(tv("1", port = 1234))).isEqualTo(1234)
     }
 

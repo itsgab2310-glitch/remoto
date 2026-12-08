@@ -61,6 +61,11 @@ private fun SetupKind.content(): SetupContent? = when (this) {
         listOf(R.string.setup_roku_1, R.string.setup_roku_2),
         R.string.setup_roku_note,
     )
+    SetupKind.SKY -> SetupContent(
+        R.string.setup_title_sky,
+        listOf(R.string.setup_sky_1, R.string.setup_sky_2),
+        R.string.setup_sky_note,
+    )
     SetupKind.GENERIC -> SetupContent(R.string.setup_title_generic, listOf(R.string.manual_tip_on, R.string.manual_tip_wifi), null)
     SetupKind.FIRE_TV -> null // the shared Fire TV guide
 }

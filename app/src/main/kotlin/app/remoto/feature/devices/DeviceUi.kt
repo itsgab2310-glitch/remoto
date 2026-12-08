@@ -39,6 +39,7 @@ val TvBrand.labelRes: Int
         TvBrand.TCL -> R.string.brand_tcl
         TvBrand.HISENSE -> R.string.brand_hisense
         TvBrand.XIAOMI -> R.string.brand_xiaomi
+        TvBrand.SKY -> R.string.brand_sky
         TvBrand.OTHER -> R.string.brand_other
     }
 

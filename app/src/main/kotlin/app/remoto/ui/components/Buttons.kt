@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -35,7 +36,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.LocalContentColor
@@ -179,16 +183,86 @@ private fun PressableSurface(
     }
 }
 
-/** Icon + text pill (Back / Home / Menu, app shortcuts, "Add"). */
+/** How a [PillLabel] fits its width. */
+enum class PillFit {
+    /** Icon + label with roomy padding. */
+    ROOMY,
+    /** Icon + label with tight padding. */
+    TIGHT,
+    /** Too narrow for the label: icon only (the label becomes its TalkBack description). */
+    ICON_ONLY,
+    /** No icon to fall back to: single-line label, ellipsized. */
+    ELLIPSIS,
+}
+
+/**
+ * Picks the [PillFit] for a pill [availablePx] wide (`null`: unbounded) whose single-line label is [textPx] wide.
+ * Never lets a label wrap mid-word ("Hom / e").
+ */
+fun pillFit(availablePx: Int?, textPx: Int, iconPx: Int, gapPx: Int, roomyPaddingPx: Int, tightPaddingPx: Int, hasIcon: Boolean): PillFit {
+    if (availablePx == null) return PillFit.ROOMY
+    val content = textPx + if (hasIcon) iconPx + gapPx else 0
+    return when {
+        content + 2 * roomyPaddingPx <= availablePx -> PillFit.ROOMY
+        content + 2 * tightPaddingPx <= availablePx -> PillFit.TIGHT
+        hasIcon -> PillFit.ICON_ONLY
+        else -> PillFit.ELLIPSIS
+    }
+}
+
+private val PillIconSize = 20.dp
+private val PillGap = 8.dp
+private val PillPaddingRoomy = 16.dp
+private val PillPaddingTight = 8.dp
+
+/**
+ * Icon + text pill (Back / Home / Menu, app shortcuts, "Add"). The label stays on one line: when the pill is too
+ * narrow (large font scale, small screen) the padding tightens, then only the icon is shown.
+ */
 @Composable
 fun PillLabel(text: String, icon: ImageVector? = null, color: Color = LocalContentColor.current) {
-    Row(
-        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-    ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
-        Text(text, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 2, textAlign = TextAlign.Center)
+    val style = MaterialTheme.typography.labelLarge
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(contentAlignment = Alignment.Center) {
+        val textPx = remember(text, style, density) { measurer.measure(text, style, maxLines = 1, softWrap = false).size.width }
+        val fit = with(density) {
+            pillFit(
+                availablePx = if (constraints.hasBoundedWidth) constraints.maxWidth else null,
+                textPx = textPx,
+                iconPx = PillIconSize.roundToPx(),
+                gapPx = PillGap.roundToPx(),
+                roomyPaddingPx = PillPaddingRoomy.roundToPx(),
+                tightPaddingPx = PillPaddingTight.roundToPx(),
+                hasIcon = icon != null,
+            )
+        }
+        val padding = if (fit == PillFit.ROOMY) PillPaddingRoomy else PillPaddingTight
+        Row(
+            Modifier.padding(horizontal = padding, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(PillGap, Alignment.CenterHorizontally),
+        ) {
+            if (icon != null) {
+                Icon(
+                    icon,
+                    contentDescription = if (fit == PillFit.ICON_ONLY) text else null,
+                    tint = color,
+                    modifier = Modifier.size(PillIconSize),
+                )
+            }
+            if (fit != PillFit.ICON_ONLY) {
+                Text(
+                    text,
+                    style = style,
+                    color = color,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
     }
 }
 

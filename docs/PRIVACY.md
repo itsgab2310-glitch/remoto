@@ -18,7 +18,7 @@ Remoto **non raccoglie, non invia e non vende alcun dato personale**. Non ha acc
 
 ## Comunicazioni di rete
 
-L'app comunica **solo con le TV e i dispositivi della tua rete locale** (TV, Chromecast, Fire TV, Roku) per cercarli, abbinarli e mandare i comandi. Non contatta server di Remoto né di terze parti.
+L'app comunica **solo con le TV e i dispositivi della tua rete locale** (TV, Chromecast, Fire TV, Roku, decoder Sky Q) per cercarli, abbinarli e mandare i comandi. Non contatta server di Remoto né di terze parti.
 
 Due funzioni facoltative passano da servizi del sistema Android, non dall'app:
 
@@ -35,7 +35,7 @@ Due funzioni facoltative passano da servizi del sistema Android, non dall'app:
 
 ## Backup
 
-Il backup che esporti è un file che salvi tu dove vuoi. Contiene TV, impostazioni, scene e preferiti, **mai le credenziali**. Il backup automatico di Android esclude le credenziali.
+Il backup che esporti è un file che salvi tu dove vuoi. Contiene TV, impostazioni, scene e preferiti, **mai le credenziali**. Il backup automatico di Android è **disattivato**: dopo una disinstallazione non viene ripristinato nulla (TV, impostazioni, credenziali) e nulla viene copiato su un nuovo telefono. Solo un file che hai esportato tu può ripristinare i dati.
 
 ## Bambini
 
@@ -65,4 +65,5 @@ Eventuali modifiche saranno pubblicate in questa pagina con la nuova data.
 - **Fonts:** UI fonts may be downloaded by Google Play Services through Android's downloadable-fonts system. Remoto sends no data in this process.
 - **Permissions:** network/Wi-Fi/multicast (find and control TVs), microphone (optional, voice), notifications (optional, notification remote), boot completed (restore the notification remote), vibration (haptics).
 - **Exported backups** never contain credentials.
+- **Android automatic backup is disabled:** nothing is restored after an uninstall or copied to a new phone. Only a file you exported yourself can restore your data.
 - **Deletion:** use *Settings → Forget all TVs* or uninstall the app.

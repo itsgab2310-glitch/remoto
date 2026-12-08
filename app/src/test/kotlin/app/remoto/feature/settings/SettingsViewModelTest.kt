@@ -3,12 +3,12 @@ package app.remoto.feature.settings
 import app.cash.turbine.test
 import app.remoto.core.data.settings.ThemeSkin
 import app.remoto.core.model.TvProtocol
-import app.remoto.feature.devices.ForgetTvs
 import app.remoto.testing.FakeCredentialStore
 import app.remoto.testing.FakeFactory
 import app.remoto.testing.FakeTvRepository
 import app.remoto.testing.MainDispatcherRule
 import app.remoto.testing.fakeSettings
+import app.remoto.testing.forgetTvs
 import app.remoto.testing.sessionManager
 import app.remoto.testing.tvDevice
 import com.google.common.truth.Truth.assertThat
@@ -29,7 +29,7 @@ class SettingsViewModelTest {
     private fun TestScope.viewModel() = SettingsViewModel(
         settings,
         repository,
-        ForgetTvs(repository, credentials, sessionManager(FakeFactory(TvProtocol.ANDROID_TV_REMOTE_V2)), settings),
+        forgetTvs(repository, credentials, settings),
     )
 
     @Test
@@ -64,6 +64,6 @@ class SettingsViewModelTest {
             assertThat(awaitItem()).isEqualTo(SettingsEvent.AllTvsForgotten)
         }
         assertThat(repository.state.value).isEmpty()
-        assertThat(credentials.removedScopes).containsExactly("androidtv/a", "bravia:a", "androidtv/b", "bravia:b")
+        assertThat(credentials.removedScopes).containsExactly("androidtv/a", "bravia:a", "androidtv/b", "bravia:b", "firetv", "androidtv")
     }
 }

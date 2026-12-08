@@ -41,6 +41,10 @@ class SsdpParsingTest {
         assertThat(proto("urn:lge-com:service:webos-second-screen:1")).isEqualTo(TvProtocol.LG_WEBOS)
         assertThat(proto("upnp:rootdevice", "uuid:x::urn:schemas-sony-com:service:ScalarWebAPI:1")).isEqualTo(TvProtocol.SONY_BRAVIA)
         assertThat(proto("urn:schemas-upnp-org:device:InternetGatewayDevice:1")).isNull()
+        assertThat(proto("urn:schemas-nds-com:device:SkyControl:2")).isEqualTo(TvProtocol.SKY_Q)
+        assertThat(proto("urn:schemas-nds-com:device:SkyServe:2")).isEqualTo(TvProtocol.SKY_Q)
+        assertThat(proto("upnp:rootdevice", "uuid:444D5376-3247-536B-7951-0019fbb9fe3c::urn:schemas-nds-com:device:SkyControl:2"))
+            .isEqualTo(TvProtocol.SKY_Q)
     }
 
     @Test
@@ -147,5 +151,33 @@ class SsdpParsingTest {
             assertThat(SsdpResponseParser.parse("HTTP/1.1 200 OK\r\nLOCATION: $location\r\nST: roku:ecp\r\n", "x")!!.location)
                 .isEqualTo(location)
         }
+    }
+
+    @Test
+    fun `parses a Sky Q response, searches for it and controls it on 49160`() {
+        val datagram = "HTTP/1.1 200 OK\r\n" +
+            "CACHE-CONTROL: max-age=115\r\n" +
+            "LOCATION: http://192.168.1.60:49153/description2.xml\r\n" +
+            "SERVER: Linux/2.6.18.5, UPnP/1.0 SKY DLNADOC/1.50\r\n" +
+            "ST: urn:schemas-nds-com:device:SkyControl:2\r\n" +
+            "USN: uuid:444D5376-3247-536B-7951-0019fbb9fe3c::urn:schemas-nds-com:device:SkyControl:2\r\n\r\n"
+        val response = SsdpResponseParser.parse(datagram, "192.168.1.60")!!
+        assertThat(response.host).isEqualTo("192.168.1.60")
+        assertThat(SsdpTargets.protocolFor(response)).isEqualTo(TvProtocol.SKY_Q)
+        assertThat(SsdpTargets.worthDescribing(response)).isTrue()
+        assertThat(SsdpTargets.controlPortFor(TvProtocol.SKY_Q)).isEqualTo(49160)
+        assertThat(SsdpTargets.controlPortFor(TvProtocol.ROKU_ECP)).isNull()
+        assertThat(SsdpTargets.SEARCH_TARGETS).contains(SsdpTargets.SKY_Q_CONTROL)
+        assertThat(SsdpTargets.SEARCH_TARGETS.last()).isEqualTo(SsdpTargets.ALL)
+    }
+
+    @Test
+    fun `a Sky Q LOCATION on a public address is not trusted`() {
+        val response = SsdpResponseParser.parse(
+            "HTTP/1.1 200 OK\r\nLOCATION: http://8.8.8.8:49153/description2.xml\r\nST: urn:schemas-nds-com:device:SkyControl:2\r\n",
+            "192.168.1.60",
+        )!!
+        assertThat(response.location).isNull()
+        assertThat(response.host).isEqualTo("192.168.1.60")
     }
 }

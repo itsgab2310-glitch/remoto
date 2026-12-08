@@ -10,13 +10,13 @@ import app.remoto.core.model.KnownApp
 import app.remoto.core.model.Macro
 import app.remoto.core.model.MacroStep
 import app.remoto.core.model.TvProtocol
-import app.remoto.feature.devices.ForgetTvs
 import app.remoto.testing.FakeCredentialStore
 import app.remoto.testing.FakeFactory
 import app.remoto.testing.FakeMacroRepository
 import app.remoto.testing.FakePreferencesDataStore
 import app.remoto.testing.FakeTvRepository
 import app.remoto.testing.fakeSettings
+import app.remoto.testing.forgetTvs
 import app.remoto.testing.sessionManager
 import app.remoto.testing.tvDevice
 import com.google.common.truth.Truth.assertThat
@@ -38,7 +38,7 @@ class BackupManagerTest {
             macros,
             favorites,
             settings,
-            ForgetTvs(tvs, credentials, scope.sessionManager(FakeFactory(TvProtocol.ANDROID_TV_REMOTE_V2)), settings),
+            scope.forgetTvs(tvs, credentials, settings, macros),
         )
     }
 
